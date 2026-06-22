@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestingRules>
+    <Project>RAG Consultant</Project>
+    <Version>1.0</Version>
+
+    <General>
+        <Rule id="test-001" severity="must">
+            <Title>Test All API Routes</Title>
+            <Description>Every API route must have integration tests covering success and error cases.</Description>
+            <Coverage>
+                <Item>Happy path</Item>
+                <Item>Validation errors</Item>
+                <Item>Authentication errors (if applicable)</Item>
+                <Item>Rate limiting</Item>
+                <Item>Server errors</Item>
+            </Coverage>
+        </Rule>
+
+        <Rule id="test-002" severity="should">
+            <Title>Service Layer Tests</Title>
+            <Description>Unit tests for services with mocked dependencies.</Description>
+            <Services>
+                <Service>DocumentService</Service>
+                <Service>VectorService</Service>
+                <Service>LLMService</Service>
+                <Service>ParserService</Service>
+            </Services>
+        </Rule>
+
+        <Rule id="test-003" severity="should">
+            <Title>Frontend Component Tests</Title>
+            <Description>Test critical UI components for rendering and user interactions.</Description>
+            <Tool>React Testing Library</Tool>
+            <Priority>
+                <Component>ChatInterface</Component>
+                <Component>UploadZone</Component>
+                <Component>DocumentList</Component>
+            </Priority>
+        </Rule>
+
+        <Rule id="test-004" severity="must">
+            <Title>End-to-End Tests</Title>
+            <Description>Critical user flows must have E2E tests.</Description>
+            <Tool>Playwright</Tool>
+            <Flows>
+                <Flow>Upload document → Wait for processing → Ask question → Get answer</Flow>
+                <Flow>Upload invalid file → See error message</Flow>
+                <Flow>Delete document → Cannot chat on it anymore</Flow>
+            </Flows>
+        </Rule>
+    </General>
+
+    <TestStructure>
+        <Rule id="test-005" severity="must">
+            <Title>Test File Naming</Title>
+            <Description>Follow consistent test file naming.</Description>
+            <Pattern>
+*.test.ts      - Unit tests
+*.spec.ts      - Integration tests
+*.e2e.ts      - E2E tests
+            </Pattern>
+            <Location>
+src/__tests__/        - Unit tests
+src/app/api/**/__tests__/ - API route tests
+e2e/                 - E2E tests
+            </Location>
+        </Rule>
+
+        <Rule id="test-006" severity="must">
+            <Title>Test Naming Convention</Title>
+            <Description>Tests should read like sentences describing expected behavior.</Description>
+            <Example>
+describe('VectorService', () => {
+  it('should return relevant chunks for a query', () => { });
+  it('should throw error for invalid documentId', () => { });
+});
+            </Example>
+        </Rule>
+
+        <Rule id="test-007" severity="must">
+            <Title>Arrange-Act-Assert</Title>
+            <Description>Structure tests with clear Arrange, Act, Assert sections.</Description>
+        </Rule>
+
+        <Rule id="test-008" severity="must">
+            <Title>No Test Interdependencies</Title>
+            <Description>Tests must be independent and able to run in any order.</Description>
+            <Rules>
+                <Item>Each test should setup its own data</Item>
+                <Item>Clean up after tests</Item>
+                <Item>No shared mutable state</Item>
+            </Rules>
+        </Rule>
+    </TestStructure>
+
+    <Mocks>
+        <Rule id="test-009" severity="must">
+            <Title>Mock External Services</Title>
+            <Description>Mock Qdrant, OpenRouter, and file storage in unit tests.</Description>
+            <Implementation>Use libraries like nock, jest.mock, or MSW</Implementation>
+        </Rule>
+
+        <Rule id="test-010" severity="must">
+            <Title>No Real API Calls in Unit Tests</Title>
+            <Description>Unit tests should not make real external API calls. Use integration tests for that.</Description>
+        </Rule>
+
+        <Rule id="test-011" severity="should">
+            <Title>Fixture Files</Title>
+            <Description>Use fixture files for testing document parsing.</Description>
+            <Location>tests/fixtures/</Location>
+        </Rule>
+    </Mocks>
+
+    <Coverage>
+        <Rule id="test-012" severity="must">
+            <Title>Minimum Coverage Thresholds</Title>
+            <Description>Enforce minimum code coverage.</Description>
+            <Thresholds>
+                <Metric>Lines: 80%</Metric>
+                <Metric>Functions: 80%</Metric>
+                <Metric>Branches: 70%</Metric>
+            </Thresholds>
+        </Rule>
+
+        <Rule id="test-013" severity="must">
+            <Title>Critical Path Coverage</Title>
+            <Description>Document processing and chat retrieval must have 100% path coverage.</Description>
+        </Rule>
+    </Coverage>
+
+    <CI>
+        <Rule id="test-014" severity="must">
+            <Title>Tests Run on CI</Title>
+            <Description>All tests must run on every pull request. PRs cannot be merged with failing tests.</Description>
+        </Rule>
+
+        <Rule id="test-015" severity="should">
+            <Title>Test Reports</Title>
+            <Description>Generate and upload test coverage reports to CI dashboard.</Description>
+        </Rule>
+    </CI>
+</TestingRules>

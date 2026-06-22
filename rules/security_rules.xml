@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SecurityRules>
+    <Project>RAG Consultant</Project>
+    <Version>1.0</Version>
+
+    <API>
+        <Rule id="sec-001" severity="must">
+            <Title>Input Validation</Title>
+            <Description>All API inputs must be validated with Zod before processing. Never trust user input.</Description>
+            <Enforcement>
+                <Item>Validate all request body fields</Item>
+                <Item>Validate all query parameters</Item>
+                <Item>Validate all path parameters</Item>
+                <Item>Reject requests with unexpected fields</Item>
+            </Enforcement>
+        </Rule>
+
+        <Rule id="sec-002" severity="must">
+            <Title>Rate Limiting</Title>
+            <Description>Implement rate limiting on API endpoints to prevent abuse.</Description>
+            <Limits>
+                <Endpoint path="/api/chat">
+                    <Limit>30 requests per minute per IP</Limit>
+                </Endpoint>
+                <Endpoint path="/api/upload">
+                    <Limit>10 requests per minute per IP</Limit>
+                </Endpoint>
+                <Endpoint path="/api/chat">
+                    <Limit>Max 10 requests per minute per user for streaming</Limit>
+                </Endpoint>
+            </Limits>
+        </Rule>
+
+        <Rule id="sec-003" severity="must">
+            <Title>No Sensitive Data in Responses</Title>
+            <Description>Never expose internal paths, API keys, database IDs, or system information in API responses.</Description>
+            <ForbiddenInResponse>
+                <Item>Stack traces</Item>
+                <Item>File system paths</Item>
+                <Item>Environment variables</Item>
+                <Item>Database IDs (except document UUID)</Item>
+                <Item>Internal error codes</Item>
+            </ForbiddenInResponse>
+        </Rule>
+
+        <Rule id="sec-004" severity="must">
+            <Title>Authentication</Title>
+            <Description>For initial version, no authentication required. Document this decision. Future versions should add auth.</Description>
+            <Note>Skip auth for MVP; add when sharing features are needed</Note>
+        </Rule>
+
+        <Rule id="sec-005" severity="must">
+            <Title>CORS Configuration</Title>
+            <Description>Configure CORS to only allow known origins in production.</Description>
+        </Rule>
+    </API>
+
+    <FileUpload>
+        <Rule id="sec-006" severity="must">
+            <Title>File Size Limits</Title>
+            <Description>Enforce maximum file size (50MB default) to prevent DoS.</Description>
+            <Limit>Max 50MB per file</Limit>
+        </Rule>
+
+        <Rule id="sec-007" severity="must">
+            <Title>File Type Validation</Title>
+            <Description>Validate MIME type on server side. Don't trust Content-Type header alone.</Description>
+            <Allowed>
+                <Type>application/pdf</Type>
+                <Type>text/plain</Type>
+                <Type>text/markdown</Type>
+                <Type>application/msword</Type>
+                <Type>application/vnd.openxmlformats-officedocument.wordprocessingml.document</Type>
+            </Allowed>
+        </Rule>
+
+        <Rule id="sec-008" severity="must">
+            <Title>Filename Sanitization</Title>
+            <Description>Sanitize filenames to prevent path traversal attacks. Never use raw user filename.</Description>
+            <Implementation>
+                <Item>Generate UUID-based filename</Item>
+                <Item>Store original filename in database only</Item>
+                <Item>Validate file magic bytes for PDFs</Item>
+            </Implementation>
+        </Rule>
+
+        <Rule id="sec-009" severity="must">
+            <Title>Malware Scanning</Title>
+            <Description>For production, integrate malware scanning for uploaded files.</Description>
+            <Note>Optional for MVP but document requirement</Note>
+        </Rule>
+    </FileUpload>
+
+    <Secrets>
+        <Rule id="sec-010" severity="must">
+            <Title>API Key Storage</Title>
+            <Description>Store API keys in environment variables only. Never commit keys to repository.</Description>
+            <FilesToNeverCommit>
+                <File>.env</File>
+                <File>.env.local</File>
+                <File>.env.production</File>
+                <File>*.pem</File>
+                <File>*.key</File>
+            </FilesToNeverCommit>
+        </Rule>
+
+        <Rule id="sec-011" severity="must">
+            <Title>GitHub/Secrets Scanning</Title>
+            <Description>Use GitHub's secret scanning or equivalent pre-commit hooks to prevent accidental secret commits.</Description>
+        </Rule>
+
+        <Rule id="sec-012" severity="must">
+            <Title>OpenRouter Key Permissions</Title>
+            <Description>Create restricted API key for OpenRouter with minimal required permissions.</Description>
+        </Rule>
+    </Secrets>
+
+    <Dependencies>
+        <Rule id="sec-013" severity="must">
+            <Title>Dependency Scanning</Title>
+            <Description>Regularly run npm audit and update vulnerable dependencies.</Description>
+            <Command>npm audit --fix</Command>
+        </Rule>
+
+        <Rule id="sec-014" severity="must">
+            <Title>No Eval</Title>
+            <Description>Never use eval() or Function() with user input. No dynamic code execution.</Description>
+        </Rule>
+    </Dependencies>
+
+    <Infrastructure>
+        <Rule id="sec-015" severity="should">
+            <Title>HTTPS Only</Title>
+            <Description>In production, enforce HTTPS. Redirect HTTP to HTTPS.</Description>
+        </Rule>
+
+        <Rule id="sec-016" severity="should">
+            <Title>Security Headers</Title>
+            <Description>Add security headers: Content-Security-Policy, X-Frame-Options, X-Content-Type-Options.</Description>
+        </Rule>
+
+        <Rule id="sec-017" severity="must">
+            <Title>Environment Variables Validation</Title>
+            <Description>Validate all required environment variables on startup. Fail fast if missing.</Description>
+            <Example language="typescript">
+const required = ['OPENROUTER_API_KEY', 'DATABASE_URL', 'QDRANT_URL'];
+for (const key of required) {
+  if (!process.env[key]) throw new Error(`Missing required env: ${key}`);
+}
+            </Example>
+        </Rule>
+    </Infrastructure>
+</SecurityRules>

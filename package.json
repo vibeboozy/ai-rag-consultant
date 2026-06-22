@@ -1,0 +1,48 @@
+{
+  "name": "ai-rag-consultant",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "db:generate": "prisma generate",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:install-vector": "npx tsx scripts/install-vector-extension.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "@qdrant/js-client-rest": "^1.9.0",
+    "@tailwindcss/postcss": "^4.3.1",
+    "ai": "^4.0.0",
+    "lucide-react": "^0.460.0",
+    "mammoth": "^1.12.0",
+    "next": "15.1.0",
+    "openai": "^4.77.0",
+    "pdf-parse": "^1.1.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sonner": "^1.7.0",
+    "word-extractor": "^1.0.4",
+    "zod": "^3.23.8",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pdf-parse": "^1.1.4",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.2",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "15.1.0",
+    "prisma": "^6.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.9"
+  }
+}

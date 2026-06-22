@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AnchorStandards>
+    <Project>RAG Consultant</Project>
+    <Version>1.0</Version>
+    <Description>Critical rules that must never be violated. These are non-negotiable.</Description>
+
+    <CriticalRules>
+        <Rule id="anchor-001" severity="critical">
+            <Title>Never Expose Secrets</Title>
+            <Statement>API keys, database URLs, and internal paths must NEVER appear in API responses or client-side code.</Statement>
+            <Enforcement>
+                <Method>Code review</Method>
+                <Method>Automated secret scanning in CI</Method>
+            </Enforcement>
+            <ViolationResult>Critical security incident</ViolationResult>
+        </Rule>
+
+        <Rule id="anchor-002" severity="critical">
+            <Title>No Unvalidated User Input</Title>
+            <Statement>ALL user input must be validated with Zod schema before processing. No exceptions.</Statement>
+            <Enforcement>
+                <Method>Zod validation required in all API handlers</Method>
+            </Enforcement>
+            <ViolationResult>Security vulnerability, potential injection attack</ViolationResult>
+        </Rule>
+
+        <Rule id="anchor-003" severity="critical">
+            <Title>Files Must Be Scanned</Title>
+            <Statement>Uploaded files must validate type, size, and content before processing. Never execute or serve uploaded content.</Statement>
+            <Enforcement>
+                <Method>Server-side MIME validation</Method>
+                <Method>Magic byte verification</Method>
+            </Enforcement>
+            <ViolationResult>Server compromise, malware distribution</ViolationResult>
+        </Rule>
+
+        <Rule id="anchor-004" severity="critical">
+            <Title>Fail Securely</Title>
+            <Statement>On any error, deny access by default. Return generic error messages to clients.</Statement>
+            <Example>
+BAD: return { error: "Database connection failed: " + error.message }
+GOOD: return { error: "An error occurred processing your request" }
+            </Example>
+            <ViolationResult>Information disclosure, potential attack surface</ViolationResult>
+        </Rule>
+
+        <Rule id="anchor-005" severity="critical">
+            <Title>Synchronize Document Deletion</Title>
+            <Statement>When a document is deleted, remove from PostgreSQL AND Qdrant AND file storage. All three must succeed or transaction must rollback.</Statement>
+            <Enforcement>
+                <Method>Transaction wrapper</Method>
+                <Method>Compensation logic on partial failure</Method>
+            </Enforcement>
+            <ViolationResult>Data inconsistency, orphaned storage costs</ViolationResult>
+        </Rule>
+
+        <Rule id="anchor-006" severity="critical">
+            <Title>Resource Cleanup</Title>
+            <Statement>All resources (database connections, file handles, subscriptions) must be cleaned up in finally blocks or use AbortController.</Statement>
+            <Enforcement>
+                <Method>Code review</Method>
+                <Method>Linter rules</Method>
+            </Enforcement>
+            <ViolationResult>Memory leaks, connection pool exhaustion</ViolationResult>
+        </Rule>
+
+        <Rule id="anchor-007" severity="critical">
+            <Title>Embedding Model Consistency</Title>
+            <Statement>The embedding model used for indexing MUST be the same model used for querying. Document and validate this.</Statement>
+            <Enforcement>
+                <Method>Configuration check</Method>
+                <Method>Unit test with known vectors</Method>
+            </Enforcement>
+            <ViolationResult>Poor retrieval quality, irrelevant results</ViolationResult>
+        </Rule>
+
+        <Rule id="anchor-008" severity="critical">
+            <Title>Context Window Management</Title>
+            <Statement>Never exceed the LLM context window. Calculate total tokens (query + retrieved chunks + history) before sending to LLM.</Statement>
+            <Enforcement>
+                <Method>Token counting utility</Method>
+                <Method>Max chunks limit</Method>
+            </Enforcement>
+            <ViolationResult>Truncated responses, degraded quality, API errors</ViolationResult>
+        </Rule>
+    </CriticalRules>
+
+    <NonNegotiable>
+        <Item>TypeScript strict mode always ON</Item>
+        <Item>No `any` types without documented justification</Item>
+        <Item>All API routes return consistent { data, error } format</Item>
+        <Item>Prisma schema is the source of truth for database structure</Item>
+        <Item>All configuration via environment variables</Item>
+    </NonNegotiable>
+
+    <ReviewTriggers>
+        <Condition>Any change to API route handlers</Condition>
+        <Condition>Any file handling code</Condition>
+        <Condition>Any database query construction</Condition>
+        <Condition>Any external API integration</Condition>
+        <Condition>Any authentication/authorization logic</Condition>
+    </ReviewTriggers>
+</AnchorStandards>

@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SemanticGraph>
+    <Project name="AI RAG Consultant" version="1.0">
+        <Description>RAG system for document upload and conversational Q&amp;A</Description>
+    </Project>
+
+    <Modules>
+        <!-- UI Layer -->
+        <Module name="UploadZone" type="component">
+            <Responsibility>File drag-drop and selection interface</Responsibility>
+            <PublicAPI>
+                <Function name="onUpload" returns="UploadResult" />
+                <Function name="onError" returns="Error" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="api/upload" type="api" />
+            </Dependencies>
+        </Module>
+
+        <Module name="ChatInterface" type="component">
+            <Responsibility>Message input, history display, streaming responses</Responsibility>
+            <PublicAPI>
+                <Function name="sendMessage" params="content: string" />
+                <Function name="clearHistory" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="api/chat" type="api" />
+                <Dep module="MessageBubble" type="component" />
+            </Dependencies>
+        </Module>
+
+        <Module name="MessageBubble" type="component">
+            <Responsibility>Individual message rendering (user/AI)</Responsibility>
+            <PublicAPI>
+                <Property name="message" type="Message" />
+                <Property name="isStreaming" type="boolean" />
+            </PublicAPI>
+        </Module>
+
+        <Module name="ProcessingStatus" type="component">
+            <Responsibility>Show document processing progress</Responsibility>
+            <PublicAPI>
+                <Property name="documentId" type="string" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="api/status" type="api" />
+            </Dependencies>
+        </Module>
+
+        <Module name="DocumentList" type="component">
+            <Responsibility>Display uploaded documents, select active document</Responsibility>
+            <PublicAPI>
+                <Function name="selectDocument" params="id: string" />
+                <Function name="deleteDocument" params="id: string" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="api/documents" type="api" />
+            </Dependencies>
+        </Module>
+
+        <!-- API Layer -->
+        <Module name="api/upload" type="api-route">
+            <Responsibility>Handle file uploads, save to storage, trigger processing</Responsibility>
+            <Endpoint method="POST" path="/api/upload">
+                <Request>
+                    <Field name="file" type="File" required="true" />
+                </Request>
+                <Response>
+                    <Field name="documentId" type="string" />
+                    <Field name="status" type="ProcessingStatus" />
+                </Response>
+            </Endpoint>
+            <Dependencies>
+                <Dep module="services/document" type="service" />
+                <Dep module="services/storage" type="service" />
+            </Dependencies>
+        </Module>
+
+        <Module name="api/chat" type="api-route">
+            <Responsibility>Process user messages, retrieve context, generate responses</Responsibility>
+            <Endpoint method="POST" path="/api/chat">
+                <Request>
+                    <Field name="message" type="string" required="true" />
+                    <Field name="documentId" type="string" required="true" />
+                </Request>
+                <Response>
+                    <Field name="response" type="string" />
+                    <Field name="sources" type="SourceChunk[]" />
+                </Response>
+            </Endpoint>
+            <Dependencies>
+                <Dep module="services/vector" type="service" />
+                <Dep module="services/llm" type="service" />
+            </Dependencies>
+        </Module>
+
+        <Module name="api/status" type="api-route">
+            <Responsibility>Return document processing status</Responsibility>
+            <Endpoint method="GET" path="/api/status/[documentId]">
+                <Response>
+                    <Field name="status" type="ProcessingStatus" enum="pending|processing|ready|error" />
+                    <Field name="progress" type="number" />
+                    <Field name="error" type="string" optional="true" />
+                </Response>
+            </Endpoint>
+        </Module>
+
+        <Module name="api/documents" type="api-route">
+            <Responsibility>List and manage uploaded documents</Responsibility>
+            <Endpoints>
+                <Endpoint method="GET" path="/api/documents" />
+                <Endpoint method="DELETE" path="/api/documents/[documentId]" />
+            </Endpoints>
+            <Dependencies>
+                <Dep module="services/document" type="service" />
+            </Dependencies>
+        </Module>
+
+        <!-- Service Layer -->
+        <Module name="services/document" type="service">
+            <Responsibility>Document lifecycle management, metadata storage</Responsibility>
+            <PublicAPI>
+                <Function name="createDocument" params="metadata: DocumentMetadata" returns="Document" />
+                <Function name="getDocument" params="id: string" returns="Document" />
+                <Function name="listDocuments" returns="Document[]" />
+                <Function name="deleteDocument" params="id: string" />
+                <Function name="updateStatus" params="id: string, status: ProcessingStatus" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="prisma" type="orm" />
+            </Dependencies>
+        </Module>
+
+        <Module name="services/vector" type="service">
+            <Responsibility>Qdrant integration, embedding storage and retrieval</Responsibility>
+            <PublicAPI>
+                <Function name="indexDocument" params="documentId: string, chunks: TextChunk[]" />
+                <Function name="search" params="query: string, documentId: string, limit: number" returns="SearchResult[]" />
+                <Function name="deleteDocument" params="documentId: string" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="qdrant-client" type="database" />
+                <Dep module="services/embedding" type="service" />
+            </Dependencies>
+        </Module>
+
+        <Module name="services/embedding" type="service">
+            <Responsibility>Generate text embeddings using OpenRouter</Responsibility>
+            <PublicAPI>
+                <Function name="embed" params="text: string" returns="number[]" />
+                <Function name="embedBatch" params="texts: string[]" returns="number[][]" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="llm-provider" type="external" />
+            </Dependencies>
+        </Module>
+
+        <Module name="services/llm" type="service">
+            <Responsibility>OpenRouter API integration for chat completions</Responsibility>
+            <PublicAPI>
+                <Function name="chat" params="messages: ChatMessage[], context?: string" returns="string" />
+                <Function name="streamChat" params="messages: ChatMessage[], context?: string" returns="Stream" />
+            </PublicAPI>
+            <Dependencies>
+                <Dep module="llm-provider" type="external" />
+            </Dependencies>
+        </Module>
+
+        <Module name="services/storage" type="service">
+            <Responsibility>File storage operations (local or S3)</Responsibility>
+            <PublicAPI>
+                <Function name="save" params="file: Buffer, filename: string" returns="string" />
+                <Function name="get" params="path: string" returns="Buffer" />
+                <Function name="delete" params="path: string" />
+            </PublicAPI>
+        </Module>
+
+        <Module name="services/parser" type="service">
+            <Responsibility>Parse and chunk documents (PDF, TXT, DOCX)</Responsibility>
+            <PublicAPI>
+                <Function name="parse" params="file: Buffer, mimeType: string" returns="ParsedDocument" />
+                <Function name="chunk" params="text: string, chunkSize: number, overlap: number" returns="TextChunk[]" />
+            </PublicAPI>
+        </Module>
+
+        <!-- Data Layer -->
+        <Module name="prisma" type="orm">
+            <Responsibility>PostgreSQL ORM for document metadata and chat history</Responsibility>
+            <Schema>
+                <Table name="Document">
+                    <Field name="id" type="string" pk="true" />
+                    <Field name="filename" type="string" />
+                    <Field name="mimeType" type="string" />
+                    <Field name="storagePath" type="string" />
+                    <Field name="status" type="enum" values="pending|processing|ready|error" />
+                    <Field name="pageCount" type="number" optional="true" />
+                    <Field name="error" type="string" optional="true" />
+                    <Field name="createdAt" type="datetime" />
+                    <Field name="updatedAt" type="datetime" />
+                </Table>
+                <Table name="ChatMessage">
+                    <Field name="id" type="string" pk="true" />
+                    <Field name="documentId" type="string" fk="Document.id" />
+                    <Field name="role" type="enum" values="user|assistant" />
+                    <Field name="content" type="text" />
+                    <Field name="sources" type="json" optional="true" />
+                    <Field name="createdAt" type="datetime" />
+                </Table>
+            </Schema>
+        </Module>
+
+        <Module name="qdrant-client" type="database">
+            <Responsibility>Vector storage and similarity search</Responsibility>
+            <Collections>
+                <Collection name="document_chunks">
+                    <Vector size="1536" distance="Cosine" />
+                    <Payload>
+                        <Field name="documentId" type="string" />
+                        <Field name="chunkIndex" type="number" />
+                        <Field name="pageNumber" type="number" optional="true" />
+                        <Field name="text" type="string" />
+                    </Payload>
+                </Collection>
+            </Collections>
+        </Module>
+    </Modules>
+
+    <ExternalDependencies>
+        <Dep name="OpenRouter API" type="external" purpose="LLM and embeddings" />
+        <Dep name="Qdrant Cloud/Self-hosted" type="external" purpose="Vector storage" />
+        <Dep name="PostgreSQL" type="external" purpose="Relational data" />
+    </ExternalDependencies>
+
+    <DataFlow>
+        <Flow name="DocumentUpload">
+            Sequence:
+                1. UploadZone accepts file
+                2. api/upload receives file
+                3. services/storage saves file
+                4. services/document creates DB record
+                5. services/parser extracts text
+                6. services/parser chunks text
+                7. services/embedding generates vectors
+                8. services/vector indexes in Qdrant
+                9. services/document updates status to "ready"
+        </Flow>
+        <Flow name="ChatMessage">
+            Sequence:
+                1. ChatInterface sends message
+                2. api/chat receives message
+                3. services/embedding embeds query
+                4. services/vector searches Qdrant
+                5. services/llm generates response with context
+                6. Response streamed to ChatInterface
+        </Flow>
+    </DataFlow>
+</SemanticGraph>

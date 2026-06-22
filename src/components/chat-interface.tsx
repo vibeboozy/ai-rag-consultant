@@ -1,0 +1,261 @@
+/**
+ * ANCHOR: component_chat_interface
+ * PURPOSE: Chat interface with message history and streaming responses
+ * Dependencies: react, lucide-react, stores, types
+ * CRITICAL:
+ *   - Support streaming responses
+ *   - Show document context indicators
+ *   - Auto-scroll to new messages
+ */
+
+'use client';
+
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Send, Bot, User, Trash2, Loader2, FileText } from 'lucide-react';
+import { useChatStore, type Message } from '@/stores/chat-store';
+import type { Document } from '@/stores/document-store';
+
+interface ChatInterfaceProps {
+  documents: Document[];
+}
+
+export function ChatInterface({ documents }: ChatInterfaceProps) {
+  const [input, setInput] = useState('');
+  const { messages, addMessage, setIsStreaming, isStreaming } = useChatStore();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
+
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, scrollToBottom]);
+
+  const completedDocs = documents.filter((d) => d.status === 'completed');
+
+  useEffect(() => {
+    if (completedDocs.length === 1 && !activeDocumentId) {
+      setActiveDocumentId(completedDocs[0].id);
+    }
+  }, [completedDocs, activeDocumentId]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || isStreaming) return;
+
+    const userMessage: Message = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      content: input.trim(),
+      timestamp: new Date(),
+      documentIds: activeDocumentId ? [activeDocumentId] : undefined,
+    };
+
+    addMessage(userMessage);
+    const messageContent = input.trim();
+    setInput('');
+    setIsStreaming(true);
+
+    const assistantMessageId = crypto.randomUUID();
+    const assistantMessage: Message = {
+      id: assistantMessageId,
+      role: 'assistant',
+      content: '',
+      timestamp: new Date(),
+      isStreaming: true,
+    };
+    addMessage(assistantMessage);
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: messageContent,
+          documentId: activeDocumentId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Chat request failed');
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error('No response body');
+      }
+
+      const decoder = new TextDecoder();
+      let fullContent = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        fullContent += chunk;
+
+        useChatStore.setState((state) => ({
+          messages: state.messages.map((msg) =>
+            msg.id === assistantMessageId
+              ? { ...msg, content: fullContent }
+              : msg
+          ),
+        }));
+      }
+
+      useChatStore.setState((state) => ({
+        messages: state.messages.map((msg) =>
+          msg.id === assistantMessageId
+            ? { ...msg, content: fullContent, isStreaming: false }
+            : msg
+        ),
+        isStreaming: false,
+      }));
+    } catch (error) {
+      console.error('Chat error:', error);
+      useChatStore.setState((state) => ({
+        messages: state.messages.map((msg) =>
+          msg.id === assistantMessageId
+            ? { ...msg, content: 'Sorry, I encountered an error processing your request.', isStreaming: false }
+            : msg
+        ),
+        isStreaming: false,
+      }));
+    }
+  };
+
+  const handleClear = () => {
+    useChatStore.getState().clearMessages();
+  };
+
+  return (
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border flex-shrink-0">
+        <div className="flex items-center gap-3">
+          {completedDocs.length > 0 && (
+            <select
+              value={activeDocumentId || ''}
+              onChange={(e) => setActiveDocumentId(e.target.value || null)}
+              className="input py-1.5 px-3 text-sm h-auto"
+            >
+              <option value="">All documents</option>
+              {completedDocs.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.filename}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        {messages.length > 0 && (
+          <button onClick={handleClear} className="btn btn-ghost text-sm h-8 px-2">
+            <Trash2 className="h-4 w-4" />
+            Clear
+          </button>
+        )}
+      </div>
+
+      {completedDocs.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground p-8 min-h-0">
+          <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mb-6">
+            <Bot className="h-10 w-10 opacity-50" />
+          </div>
+          <p className="text-lg font-medium mb-2 text-foreground/70">No documents yet</p>
+          <p className="text-sm text-center max-w-xs">
+            Upload and process PDF documents to start chatting with AI
+          </p>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+          {messages.length === 0 && (
+            <div className="text-center py-8">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 mx-auto mb-4 flex items-center justify-center animate-bounce-subtle">
+                <Bot className="h-8 w-8 text-primary" />
+              </div>
+              <p className="text-foreground/70 font-medium mb-1">Ready to help</p>
+              <p className="text-sm text-muted-foreground">
+                Ask me anything about your documents
+              </p>
+            </div>
+          )}
+          {messages.map((message, index) => (
+            <div
+              key={message.id}
+              className={`flex gap-3 animate-fade-in ${
+                message.role === 'user' ? 'flex-row-reverse' : 'flex-row'
+              }`}
+              style={{ animationDelay: `${index * 50}ms` }}
+            >
+              <div className={`
+                flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center
+                ${message.role === 'user'
+                  ? 'bg-gradient-to-br from-primary to-primary/80'
+                  : 'bg-gradient-to-br from-muted to-muted/80'
+                }
+              `}>
+                {message.role === 'user' ? (
+                  <User className="h-4 w-4 text-primary-foreground" />
+                ) : (
+                  <Bot className="h-4 w-4 text-foreground" />
+                )}
+              </div>
+              <div className={`
+                rounded-2xl px-4 py-3 max-w-[75%] leading-relaxed
+                ${message.role === 'user'
+                  ? 'bg-gradient-to-br from-primary to-primary/90 text-primary-foreground rounded-tr-sm'
+                  : 'bg-muted rounded-tl-sm'
+                }
+              `}>
+                <p className="whitespace-pre-wrap break-words overflow-hidden">{message.content}</p>
+                {message.isStreaming && (
+                  <span className="inline-block ml-1 animate-pulse">▊</span>
+                )}
+                {message.documentIds && message.documentIds.length > 0 && message.role === 'assistant' && (
+                  <div className="mt-2 pt-2 border-t border-border/50">
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <FileText className="h-3 w-3" />
+                      <span>{message.documentIds.length} document(s) searched</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="p-4 border-t border-border bg-card/50 flex-shrink-0">
+        <div className="flex gap-3">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about your documents..."
+            className="flex-1 input"
+            disabled={isStreaming || completedDocs.length === 0}
+          />
+          <button
+            type="submit"
+            className="btn btn-primary px-4"
+            disabled={isStreaming || !input.trim()}
+          >
+            {isStreaming ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+        {completedDocs.length === 0 && (
+          <p className="text-xs text-muted-foreground mt-2 text-center">
+            Upload documents to start chatting
+          </p>
+        )}
+      </form>
+    </div>
+  );
+}

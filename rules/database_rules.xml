@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DatabaseRules>
+    <Project>RAG Consultant</Project>
+    <Version>1.0</Version>
+
+    <Prisma>
+        <Rule id="db-001" severity="must">
+            <Title>Use Prisma for Database Operations</Title>
+            <Description>All PostgreSQL operations must go through Prisma ORM. No raw SQL unless absolutely necessary.</Description>
+        </Rule>
+
+        <Rule id="db-002" severity="must">
+            <Title>Schema First Development</Title>
+            <Description>Database schema changes must be made through Prisma schema migrations. Never modify database directly.</Description>
+            <Workflow>
+                1. Edit prisma/schema.prisma
+                2. Run npx prisma migrate dev
+                3. Commit migration files
+            </Workflow>
+        </Rule>
+
+        <Rule id="db-003" severity="must">
+            <Title>Document Model</Title>
+            <Description>Store document metadata with status tracking.</Description>
+            <Schema>
+model Document {
+  id          String   @id @default(uuid())
+  filename    String
+  mimeType    String
+  storagePath String
+  status      ProcessingStatus @default(PENDING)
+  pageCount   Int?
+  error       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  messages    ChatMessage[]
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  READY
+  ERROR
+}
+            </Schema>
+        </Rule>
+
+        <Rule id="db-004" severity="must">
+            <Title>ChatMessage Model</Title>
+            <Description>Store chat history linked to documents.</Description>
+            <Schema>
+model ChatMessage {
+  id         String   @id @default(uuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  role       MessageRole
+  content    String
+  sources    Json?    // Array of source chunks
+  createdAt  DateTime @default(now())
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+            </Schema>
+        </Rule>
+
+        <Rule id="db-005" severity="must">
+            <Title>Use Prisma Transactions</Title>
+            <Description>For operations that modify multiple records, use Prisma transactions.</Description>
+            <Example language="typescript">
+await prisma.$transaction([
+  prisma.document.create({ data }),
+  prisma.chatMessage.create({ data })
+]);
+            </Example>
+        </Rule>
+
+        <Rule id="db-006" severity="should">
+            <Title>Connection Pooling</Title>
+            <Description>Use Prisma's connection pooling for production. Configure connection_limit in connection string.</Description>
+        </Rule>
+    </Prisma>
+
+    <Qdrant>
+        <Rule id="db-007" severity="must">
+            <Title>Qdrant Collection Naming</Title>
+            <Description>Use consistent naming: `document_chunks` for all document vectors.</Description>
+        </Rule>
+
+        <Rule id="db-008" severity="must">
+            <Title>Vector Dimensions</Title>
+            <Description>Match vector dimensions to embedding model (typically 1536 for OpenAI, 768 for BERT). Document in config.</Description>
+            <Configuration>
+Dimension: 1536 (for gemini-2.5-flash-lite or similar)
+Distance: Cosine
+            </Configuration>
+        </Rule>
+
+        <Rule id="db-009" severity="must">
+            <Title>Payload Structure</Title>
+            <Description>Always include documentId, chunkIndex, and text in payload for retrieval.</Description>
+            <Payload>
+{
+  documentId: string,
+  chunkIndex: number,
+  pageNumber: number | null,
+  text: string
+}
+            </Payload>
+        </Rule>
+
+        <Rule id="db-010" severity="must">
+            <Title>Delete Vectors on Document Delete</Title>
+            <Description>When a document is deleted, remove all its vectors from Qdrant.</Description>
+        </Rule>
+
+        <Rule id="db-011" severity="must">
+            <Title>Connection Error Handling</Title>
+            <Description>Handle Qdrant connection failures gracefully. Provide retry logic for transient failures.</Description>
+        </Rule>
+    </Qdrant>
+
+    <FileStorage>
+        <Rule id="db-012" severity="must">
+            <Title>File Storage Path</Title>
+            <Description>Store uploaded files in `uploads/` directory with unique names. Never use original filename.</Description>
+            <Pattern>{uploads}/{documentId}/{filename}</Pattern>
+        </Rule>
+
+        <Rule id="db-013" severity="must">
+            <Title>File Type Validation</Title>
+            <Description>Validate file types both on client and server. Accept: application/pdf, text/plain, text/markdown, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document</Description>
+        </Rule>
+
+        <Rule id="db-014" severity="should">
+            <Title>Cleanup Orphans</Title>
+            <Description>Implement cleanup job for orphaned files without database records.</Description>
+        </Rule>
+    </FileStorage>
+
+    <DataRetention>
+        <Rule id="db-015" severity="should">
+            <Title>Chat History Limits</Title>
+            <Description>Consider limiting chat history per document (e.g., last 100 messages) for performance.</Description>
+        </Rule>
+
+        <Rule id="db-016" severity="should">
+            <Title>Vector Cleanup</Title>
+            <Description>When deleting documents, ensure both PostgreSQL and Qdrant are updated atomically where possible.</Description>
+        </Rule>
+    </DataRetention>
+</DatabaseRules>

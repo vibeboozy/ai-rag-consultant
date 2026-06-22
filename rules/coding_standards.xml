@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CodingStandards>
+    <Project>RAG Consultant</Project>
+    <Version>1.0</Version>
+
+    <General>
+        <Rule id="cs-001" severity="must">
+            <Title>Use TypeScript Strict Mode</Title>
+            <Description>All code must use TypeScript with strict mode enabled. No `any` types unless absolutely necessary (document with `// TODO: fix type`).</Description>
+            <Example language="typescript">
+// BAD
+const processFile = (file: any) => { }
+
+// GOOD
+const processFile = (file: File) => { }
+            </Example>
+        </Rule>
+
+        <Rule id="cs-002" severity="must">
+            <Title>Naming Conventions</Title>
+            <Description>Follow consistent naming across the codebase.</Description>
+            <Standards>
+                <Item type="component">PascalCase: `ChatInterface.tsx`, `UploadZone.tsx`</Item>
+                <Item type="service">camelCase: `documentService.ts`, `vectorService.ts`</Item>
+                <Item type="hook">camelCase with use prefix: `useChat.ts`, `useUpload.ts`</Item>
+                <Item type="type">PascalCase: `DocumentMetadata`, `ChatMessage`</Item>
+                <Item type="interface">PascalCase with I prefix: `IUploadResult`, `ISearchResult`</Item>
+                <Item type="constant">UPPER_SNAKE_CASE: `MAX_CHUNK_SIZE`, `API_TIMEOUT`</Item>
+                <Item type="file">kebab-case: `chat-interface.tsx`, `vector-service.ts`</Item>
+            </Standards>
+        </Rule>
+
+        <Rule id="cs-003" severity="must">
+            <Title>File Organization</Title>
+            <Description>Each file should have a single responsibility. Maximum ~300 lines per file.</Description>
+            <Structure>
+                <Dir name="src/components/ui">Reusable UI components (Button, Input, Card)</Dir>
+                <Dir name="src/components/features">Feature-specific components (UploadZone, ChatInterface)</Dir>
+                <Dir name="src/services">Business logic services</Dir>
+                <Dir name="src/lib">Utilities and helpers</Dir>
+                <Dir name="src/types">TypeScript type definitions</Dir>
+                <Dir name="src/app/api">Next.js API routes</Dir>
+                <Dir name="src/stores">Zustand stores</Dir>
+            </Structure>
+        </Rule>
+
+        <Rule id="cs-004" severity="must">
+            <Title>Error Handling</Title>
+            <Description>All async operations must have proper error handling. Never swallow errors.</Description>
+            <Pattern>
+try {
+  await someAsyncOperation();
+} catch (error) {
+  logger.error('Operation failed', { error, context });
+  throw new AppError('USER_FRIENDLY_MESSAGE', { cause: error });
+}
+            </Pattern>
+        </Rule>
+
+        <Rule id="cs-005" severity="must">
+            <Title>API Response Format</Title>
+            <Description>All API routes must use consistent response format.</Description>
+            <Format>
+Success: { data: T, error: null }
+Error: { data: null, error: { code: string, message: string } }
+            </Format>
+        </Rule>
+
+        <Rule id="cs-006" severity="must">
+            <Title>Zod Validation</Title>
+            <Description>All API inputs must be validated with Zod schemas. Never trust raw request data.</Description>
+            <Example language="typescript">
+const ChatRequestSchema = z.object({
+  message: z.string().min(1).max(4000),
+  documentId: z.string().uuid()
+});
+
+const handleChat = async (req: Request) => {
+  const body = ChatRequestSchema.parse(req.json());
+};
+            </Example>
+        </Rule>
+
+        <Rule id="cs-007" severity="must">
+            <Title>No Hardcoded Values</Title>
+            <Description>Configuration values must be in environment variables or config files.</Description>
+            <AllowedLocations>
+                <Location>.env.local</Location>
+                <Location>src/lib/config.ts</Location>
+            </AllowedLocations>
+        </Rule>
+
+        <Rule id="cs-008" severity="must">
+            <Title>Server/Client Boundary</Title>
+            <Description>Clearly separate server and client code. Use 'use client' directive only when needed.</Description>
+            <Rules>
+                <Item>API routes are server-side only</Item>
+                <Item>Services in src/services can be used from both</Item>
+                <Item>Components default to server components unless they need interactivity</Item>
+            </Rules>
+        </Rule>
+
+        <Rule id="cs-009" severity="should">
+            <Title>Streaming Responses</Title>
+            <Description>Chat responses should stream token-by-token for better UX.</Description>
+            <Implementation>Use AI SDK's streamText or SSE</Implementation>
+        </Rule>
+
+        <Rule id="cs-010" severity="should">
+            <Title>Optimistic Updates</Title>
+            <Description>Use optimistic UI updates for better perceived performance.</Description>
+        </Rule>
+    </General>
+
+    <React>
+        <Rule id="cs-011" severity="must">
+            <Title>Client Components</Title>
+            <Description>Mark interactive components with 'use client' at the top of the file.</Description>
+        </Rule>
+
+        <Rule id="cs-012" severity="must">
+            <Title>No Prop Drilling</Title>
+            <Description>Use React Context or Zustand for shared state, not prop drilling.</Description>
+        </Rule>
+
+        <Rule id="cs-013" severity="must">
+            <Title>Cleanup Effects</Title>
+            <Description>All useEffect hooks must have proper cleanup functions.</Description>
+            <Example language="typescript">
+useEffect(() => {
+  const subscription = subscribeToUpdates();
+  return () => subscription.unsubscribe();
+}, []);
+            </Example>
+        </Rule>
+
+        <Rule id="cs-014" severity="should">
+            <Title>Component Composition</Title>
+            <Description>Prefer smaller, composable components over monolithic ones.</Description>
+        </Rule>
+
+        <Rule id="cs-015" severity="should">
+            <Title>Loading States</Title>
+            <Description>Every async operation should show loading state or skeleton.</Description>
+        </Rule>
+    </React>
+
+    <NextJS>
+        <Rule id="cs-016" severity="must">
+            <Title>API Route Structure</Title>
+            <Description>API routes should follow Next.js 15 App Router conventions.</Description>
+            <Template>
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    // validation
+    const result = await someService.process(body);
+    return Response.json({ data: result, error: null });
+  } catch (error) {
+    return Response.json(
+      { data: null, error: { code: 'ERROR_CODE', message: error.message } },
+      { status: 400 }
+    );
+  }
+}
+            </Template>
+        </Rule>
+
+        <Rule id="cs-017" severity="must">
+            <Title>No Sensitive Data in Responses</Title>
+            <Description>Never expose internal details, stack traces, or system paths in API responses.</Description>
+        </Rule>
+    </NextJS>
+</CodingStandards>

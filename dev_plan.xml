@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DevelopmentPlan>
+    <Project name="AI RAG Consultant" version="1.0">
+        <TotalEstimatedDuration>4-6 weeks</TotalEstimatedDuration>
+        <Goal>Single-page RAG application for document Q&amp;A</Goal>
+    </Project>
+
+    <Phases>
+        <Phase id="1" name="Project Foundation" duration="3-5 days">
+            <Objective>Set up Next.js project with TypeScript, configure dependencies</Objective>
+            <Tasks>
+                <Task id="1.1" name="Initialize Next.js project">
+                    <Command>npx create-next-app@latest ai-rag-consultant --typescript --tailwind --app-router --src-dir</Command>
+                    <Verification>Project builds without errors</Verification>
+                </Task>
+                <Task id="1.2" name="Install core dependencies">
+                    <Items>
+                        <Item>qdrant-js-client-rest</Item>
+                        <Item>openai</Item>
+                        <Item>@prisma/client prisma</Item>
+                        <Item>pdf-parse, mammoth (for DOCX)</Item>
+                        <Item>zustand</Item>
+                        <Item>shadcn/ui components</Item>
+                        <Item>react-dropzone</Item>
+                        <Item>@radix-ui/react-* (dialog, tooltip, etc.)</Item>
+                    </Items>
+                    <Verification>All imports resolve correctly</Verification>
+                </Task>
+                <Task id="1.3" name="Configure environment">
+                    <Files>
+                        <File>.env.local</File>
+                        <File>.env.example</File>
+                    </Files>
+                    <Variables>
+                        <Var name="OPENROUTER_API_KEY" />
+                        <Var name="DATABASE_URL" />
+                        <Var name="QDRANT_URL" />
+                        <Var name="QDRANT_API_KEY" optional="true" />
+                    </Variables>
+                </Task>
+                <Task id="1.4" name="Set up Prisma schema">
+                    <Schema>
+                        <Table>Document</Table>
+                        <Table>ChatMessage</Table>
+                    </Schema>
+                    <Command><![CDATA[npx prisma generate && npx prisma db push]]></Command>
+                    <Verification>Tables created in PostgreSQL</Verification>
+                </Task>
+                <Task id="1.5" name="Create base component structure">
+                    <Structure>
+                        <Dir>src/components/ui</Dir>
+                        <Dir>src/components/features</Dir>
+                        <Dir>src/app/api</Dir>
+                    </Structure>
+                </Task>
+            </Tasks>
+            <Deliverables>
+                <Item>Running Next.js project with TypeScript</Item>
+                <Item>Database schema ready</Item>
+                <Item>Environment configured</Item>
+            </Deliverables>
+        </Phase>
+
+        <Phase id="2" name="Backend Services" duration="5-7 days">
+            <Objective>Implement document upload, parsing, embedding, and storage services</Objective>
+            <Tasks>
+                <Task id="2.1" name="Implement file storage service">
+                    <Responsibility>Save uploaded files locally or to S3</Responsibility>
+                    <Implementation>
+                        <File>src/services/storage.ts</File>
+                    </Implementation>
+                </Task>
+                <Task id="2.2" name="Implement document service">
+                    <Responsibility>CRUD operations for documents</Responsibility>
+                    <Implementation>
+                        <File>src/services/document.ts</File>
+                    </Implementation>
+                </Task>
+                <Task id="2.3" name="Implement document parser service">
+                    <Responsibility>Extract text from PDFs, DOC, DOCX, TXT, MD with page tracking</Responsibility>
+                    <Implementation>
+                        <File>src/services/parser.ts</File>
+                    </Implementation>
+                </Task>
+                <Task id="2.4" name="Implement embedding service">
+                    <Responsibility>Generate embeddings via OpenRouter</Responsibility>
+                    <Implementation>
+                        <File>src/services/embedding.ts</File>
+                    </Implementation>
+                </Task>
+                <Task id="2.5" name="Implement vector service">
+                    <Responsibility>Qdrant integration for indexing and search</Responsibility>
+                    <Implementation>
+                        <File>src/services/vector.ts</File>
+                    </Implementation>
+                </Task>
+                <Task id="2.6" name="Implement LLM service">
+                    <Responsibility>OpenRouter chat completions</Responsibility>
+                    <Implementation>
+                        <File>src/services/llm.ts</File>
+                    </Implementation>
+                </Task>
+                <Task id="2.7" name="Create API routes">
+                    <Routes>
+                        <Route>/api/upload</Route>
+                        <Route>/api/documents</Route>
+                        <Route>/api/documents/[id]</Route>
+                        <Route>/api/status/[documentId]</Route>
+                        <Route>/api/chat</Route>
+                    </Routes>
+                </Task>
+            </Tasks>
+            <Deliverables>
+                <Item>All services implemented and tested</Item>
+                <Item>API routes functional</Item>
+                <Item>Documents can be uploaded and processed</Item>
+            </Deliverables>
+        </Phase>
+
+        <Phase id="3" name="Frontend UI" duration="4-6 days">
+            <Objective>Build single-page interface with upload, chat, and document management</Objective>
+            <Tasks>
+                <Task id="3.1" name="Create layout and theme">
+                    <Components>
+                        <Component>MainLayout</Component>
+                        <Component>ThemeProvider</Component>
+                    </Components>
+                    <Styling>Tailwind with custom color palette</Styling>
+                </Task>
+                <Task id="3.2" name="Build UploadZone component">
+                    <Features>
+                        <Feature>Drag-and-drop file selection</Feature>
+                        <Feature>File type validation (PDF, TXT, DOCX)</Feature>
+                        <Feature>Upload progress indicator</Feature>
+                    </Features>
+                </Task>
+                <Task id="3.3" name="Build DocumentList component">
+                    <Features>
+                        <Feature>Display uploaded documents</Feature>
+                        <Feature>Select active document</Feature>
+                        <Feature>Delete document</Feature>
+                        <Feature>Status badges (pending/ready/error)</Feature>
+                    </Features>
+                </Task>
+                <Task id="3.4" name="Build ChatInterface component">
+                    <Features>
+                        <Feature>Message history display</Feature>
+                        <Feature>Streaming response display</Feature>
+                        <Feature>Auto-scroll to latest message</Feature>
+                        <Feature>Source citations</Feature>
+                    </Features>
+                </Task>
+                <Task id="3.5" name="Build ProcessingStatus component">
+                    <Features>
+                        <Feature>Real-time status polling</Feature>
+                        <Feature>Progress percentage</Feature>
+                        <Feature>Error display</Feature>
+                    </Features>
+                </Task>
+                <Task id="3.6" name="Implement state management">
+                    <Store>Zustand store for:
+                        <State>documents[]</State>
+                        <State>activeDocumentId</State>
+                        <State>messages[]</State>
+                        <State>uploadProgress</State>
+                    </Store>
+                </Task>
+                <Task id="3.7" name="Integrate API routes with UI">
+                    <Connection>Connect all components to API routes</Connection>
+                </Task>
+            </Tasks>
+            <Deliverables>
+                <Item>Fully functional single-page UI</Item>
+                <Item>File upload works end-to-end</Item>
+                <Item>Chat interface functional</Item>
+            </Deliverables>
+        </Phase>
+
+        <Phase id="4" name="Integration &amp; Polish" duration="3-5 days">
+            <Objective>Ensure end-to-end functionality, improve UX, add polish</Objective>
+            <Tasks>
+                <Task id="4.1" name="End-to-end testing">
+                    <Scenario>Upload PDF → Wait for processing → Ask questions → Verify answers</Scenario>
+                </Task>
+                <Task id="4.2" name="Implement streaming responses">
+                    <Feature>Stream LLM tokens to frontend</Feature>
+                    <Implementation>SSE or AI SDK streaming</Implementation>
+                </Task>
+                <Task id="4.3" name="Add loading and error states">
+                    <States>
+                        <State>Skeleton loaders</State>
+                        <State>Toast notifications</State>
+                        <State>Error boundaries</State>
+                    </States>
+                </Task>
+                <Task id="4.4" name="Optimize chunking strategy">
+                    <Tuning>Adjust chunk size and overlap for best retrieval quality</Tuning>
+                </Task>
+                <Task id="4.5" name="Add responsive design">
+                    <Breakpoints>Mobile, tablet, desktop</Breakpoints>
+                </Task>
+                <Task id="4.6" name="Performance optimization">
+                    <Items>
+                        <Item>Enable React Server Components where applicable</Item>
+                        <Item>Add loading lazy for large components</Item>
+                        <Item>Optimize bundle size</Item>
+                    </Items>
+                </Task>
+            </Tasks>
+            <Deliverables>
+                <Item>Production-ready application</Item>
+                <Item>Smooth streaming responses</Item>
+                <Item>Responsive on all devices</Item>
+            </Deliverables>
+        </Phase>
+
+        <Phase id="5" name="Documentation &amp; Cleanup" duration="1-2 days">
+            <Objective>Finalize documentation and project structure</Objective>
+            <Tasks>
+                <Task id="5.1" name="Create README.md">
+                    <Content>
+                        Project description, setup instructions, usage guide
+                    </Content>
+                </Task>
+                <Task id="5.2" name="Create project_init.md">
+                    <Content>
+                        Step-by-step launch instructions
+                    </Content>
+                </Task>
+                <Task id="5.3" name="Clean up code">
+                    <Items>
+                        <Item>Remove console.log statements</Item>
+                        <Item>Add proper error handling</Item>
+                        <Item>Ensure type safety</Item>
+                    </Items>
+                </Task>
+            </Tasks>
+            <Deliverables>
+                <Item>Complete documentation</Item>
+                <Item>Clean, production-ready codebase</Item>
+            </Deliverables>
+        </Phase>
+    </Phases>
+
+    <Dependencies>
+        <Dep phase="2" requiresPhase="1" />
+        <Dep phase="3" requiresPhase="2" />
+        <Dep phase="4" requiresPhase="3" />
+        <Dep phase="5" requiresPhase="4" />
+    </Dependencies>
+
+    <CriticalPath>
+        Phase 1 → Phase 2 (Backend Services) → Phase 3 (Frontend) → Phase 4 (Integration)
+    </CriticalPath>
+
+    <RiskMitigation>
+        <Risk name="OpenRouter API issues">
+            <Mitigation>Implement fallback model selection</Mitigation>
+        </Risk>
+        <Risk name="Qdrant connection problems">
+            <Mitigation>Add connection retry logic, clear error messages</Mitigation>
+        </Risk>
+        <Risk name="Large PDF processing timeout">
+            <Mitigation>Implement chunked processing, progress updates</Mitigation>
+        </Risk>
+    </RiskMitigation>
+</DevelopmentPlan>
