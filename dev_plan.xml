@@ -77,10 +77,15 @@
                     </Implementation>
                 </Task>
                 <Task id="2.3" name="Implement document parser service">
-                    <Responsibility>Extract text from PDFs, DOC, DOCX, TXT, MD with page tracking</Responsibility>
+                    <Responsibility>Extract text from PDFs, DOC, DOCX, TXT, MD with page tracking. Implement both fixed-size and AI-powered semantic chunking strategies.</Responsibility>
                     <Implementation>
                         <File>src/services/parser.ts</File>
                     </Implementation>
+                    <Features>
+                        <Feature>Fixed-size chunking with configurable size and overlap</Feature>
+                        <Feature>Semantic chunking using LLM for logical boundaries</Feature>
+                        <Feature>Natural breakpoint detection (sentences, paragraphs)</Feature>
+                    </Features>
                 </Task>
                 <Task id="2.4" name="Implement embedding service">
                     <Responsibility>Generate embeddings via OpenRouter</Responsibility>
@@ -194,7 +199,7 @@
                     </States>
                 </Task>
                 <Task id="4.4" name="Optimize chunking strategy">
-                    <Tuning>Adjust chunk size and overlap for best retrieval quality</Tuning>
+                    <Tuning>Allow users to select between Fixed Size (configurable size/overlap) and AI-powered Semantic chunking for optimal document understanding</Tuning>
                 </Task>
                 <Task id="4.5" name="Add responsive design">
                     <Breakpoints>Mobile, tablet, desktop</Breakpoints>

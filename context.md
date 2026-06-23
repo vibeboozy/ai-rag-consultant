@@ -64,13 +64,44 @@ A Retrieval-Augmented Generation (RAG) system that allows users to upload docume
 - **Fast**: Optimistic UI updates, streaming responses
 
 ## Goals
-1. [ ] Upload PDF/document files
-2. [ ] Automatic document parsing and chunking
-3. [ ] Semantic search using Qdrant
-4. [ ] Conversational chat interface
-5. [ ] Context-aware responses based on uploaded documents
-6. [ ] Processing status indicators
-7. [ ] Single-page, responsive design
+1. [x] Upload PDF/document files
+2. [x] Automatic document parsing and chunking
+3. [x] Semantic search using Qdrant
+4. [x] Conversational chat interface
+5. [x] Context-aware responses based on uploaded documents
+6. [x] Processing status indicators
+7. [x] Single-page, responsive design
+8. [x] Configurable chunking strategies (fixed size with overlap, AI-powered semantic chunking)
+
+## Chunking Strategies
+
+### Fixed Size (Default)
+- Splits text at fixed character intervals
+- Uses natural breakpoints (periods, newlines, spaces) to avoid cutting mid-sentence
+- Configurable chunk size (100-10000 characters, recommended: 1000)
+- Configurable overlap (0-1000 characters, recommended: 100)
+- `chunkSize` and `chunkOverlap` stored in database only for this strategy
+- Best for: Uniform, structured documents, code, technical specs
+
+### Semantic (AI-Powered)
+- Uses LLM to analyze document structure and identify logical boundaries
+- Splits at natural semantic boundaries: paragraphs, sections, headers, lists
+- `chunkSize` and `chunkOverlap` are NOT stored in database (not applicable)
+- Better for: Narrative text, complex documents where context matters
+- Chunks are self-contained complete thoughts
+- Best for: Manuals, articles, documentation with clear structure
+- Falls back to fixed-size chunking for texts under 500 characters
+
+### Selection Guidelines
+| Use Case | Recommended Strategy |
+|----------|---------------------|
+| Technical specifications | Fixed Size |
+| API documentation | Fixed Size |
+| User manuals | Semantic |
+| Legal documents | Semantic |
+| Scientific papers | Semantic |
+| Code tutorials | Fixed Size |
+| Procedural guides | Semantic |
 
 ## File Structure
 ```

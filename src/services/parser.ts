@@ -1,7 +1,7 @@
 /**
  * ANCHOR: service_parser
  * PURPOSE: Document parsing - extract text from PDFs, DOCX, TXT, MD files, chunk content
- * Dependencies: pdf-parse, mammoth (for docx), types
+ * Dependencies: pdf-parse, mammoth (for docx), types, llm
  * CRITICAL:
  *   - Handle OCR for scanned PDFs when possible
  *   - Preserve page numbers for reference
@@ -16,6 +16,8 @@ import { promisify } from 'util';
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
 import wordExtractor from 'word-extractor';
+import { chat } from './llm';
+import type { ChunkingConfig, ChunkingStrategy } from '@/types/document';
 
 const execAsync = promisify(exec);
 
@@ -35,8 +37,8 @@ export interface TextChunk {
   endIndex: number;
 }
 
-const CHUNK_SIZE = 1000;
-const CHUNK_OVERLAP = 100;
+const DEFAULT_CHUNK_SIZE = 1000;
+const DEFAULT_CHUNK_OVERLAP = 100;
 
 function cleanText(text: string): string {
   return text
@@ -394,21 +396,28 @@ export async function parseDocBuffer(buffer: Buffer): Promise<ParsedDocument> {
   }
 }
 
-export function chunkText(text: string, pageNumber?: number): TextChunk[] {
+export function chunkText(
+  text: string,
+  pageNumber?: number,
+  config?: ChunkingConfig
+): TextChunk[] {
   const startTime = Date.now();
-  console.log(`${LOG_PREFIX} Starting to chunk text, length: ${text.length}, pageNumber: ${pageNumber}`);
+  console.log(`${LOG_PREFIX} Starting to chunk text, length: ${text.length}, pageNumber: ${pageNumber}, config:`, config);
 
   if (!text || !text.trim()) {
     console.warn(`${LOG_PREFIX} Empty text provided, returning empty chunks`);
     return [];
   }
 
+  const chunkSize = config?.chunkSize ?? DEFAULT_CHUNK_SIZE;
+  const chunkOverlap = config?.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP;
+
   const chunks: TextChunk[] = [];
   let startIndex = 0;
   let chunkCount = 0;
 
   while (startIndex < text.length) {
-    let endIndex = Math.min(startIndex + CHUNK_SIZE, text.length);
+    let endIndex = Math.min(startIndex + chunkSize, text.length);
 
     if (endIndex < text.length) {
       const lastPeriod = text.lastIndexOf('.', endIndex);
@@ -417,7 +426,7 @@ export function chunkText(text: string, pageNumber?: number): TextChunk[] {
 
       const breakpoint = Math.max(lastPeriod, lastNewline, lastSpace);
 
-      if (breakpoint > startIndex + CHUNK_SIZE / 2) {
+      if (breakpoint > startIndex + chunkSize / 2) {
         endIndex = breakpoint + 1;
       }
     }
@@ -435,7 +444,7 @@ export function chunkText(text: string, pageNumber?: number): TextChunk[] {
       chunkCount++;
     }
 
-    const overlapStart = endIndex - CHUNK_OVERLAP;
+    const overlapStart = endIndex - chunkOverlap;
     if (overlapStart <= startIndex) {
       break;
     }
@@ -448,16 +457,106 @@ export function chunkText(text: string, pageNumber?: number): TextChunk[] {
   return chunks;
 }
 
-export function chunkTextByPages(pages: { pageNumber: number; content: string }[]): TextChunk[] {
+export async function chunkTextSemantic(
+  text: string,
+  pageNumber?: number,
+  chunkSize: number = DEFAULT_CHUNK_SIZE
+): Promise<TextChunk[]> {
   const startTime = Date.now();
-  console.log(`${LOG_PREFIX} Starting to chunk text by pages, ${pages.length} pages`);
+  console.log(`${LOG_PREFIX} Starting semantic chunking, text length: ${text.length}, pageNumber: ${pageNumber}`);
+
+  if (!text || !text.trim()) {
+    console.warn(`${LOG_PREFIX} Empty text provided, returning empty chunks`);
+    return [];
+  }
+
+  if (text.length < 500) {
+    console.log(`${LOG_PREFIX} Text too short for semantic chunking, using fixed-size chunking`);
+    return chunkText(text, pageNumber, { strategy: 'FIXED_SIZE', chunkSize, chunkOverlap: DEFAULT_CHUNK_OVERLAP });
+  }
+
+  try {
+    const prompt = `Analyze the following text and identify logical semantic boundaries for chunking.
+Your task is to divide the text into meaningful, self-contained chunks that represent complete thoughts or sections.
+Return a JSON array where each element represents a chunk with:
+- "start": character index where this chunk starts
+- "end": character index where this chunk ends
+- "content": the actual text content of the chunk
+
+Rules:
+1. Each chunk should be semantically coherent (a complete paragraph, section, or thought)
+2. Prefer breaking at natural boundaries: paragraph breaks, section headers, numbered lists, bullet points
+3. If no natural break is nearby, break at sentence boundaries (period + space)
+4. Minimum chunk size: 200 characters (merge smaller chunks if possible)
+5. Maximum chunk size: ${chunkSize * 2} characters
+6. Return between 2-20 chunks depending on text length
+7. Always include ALL text content - no truncation or summarization
+
+Text to analyze:
+${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for analysis]' : ''}
+
+Return ONLY the JSON array, no other text.`;
+
+    const response = await chat({
+      messages: [
+        {
+          role: 'user',
+          content: prompt,
+        },
+      ],
+      temperature: 0.3,
+      maxTokens: 4000,
+    });
+
+    let jsonStr = response.trim();
+    const jsonMatch = jsonStr.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[0];
+    }
+
+    const boundaries = JSON.parse(jsonStr) as Array<{ start: number; end: number; content: string }>;
+
+    const chunks: TextChunk[] = boundaries.map((boundary) => ({
+      id: crypto.randomUUID(),
+      content: boundary.content.trim(),
+      pageNumber,
+      startIndex: boundary.start,
+      endIndex: boundary.end,
+    }));
+
+    const duration = Date.now() - startTime;
+    console.log(`${LOG_PREFIX} Semantic chunking completed in ${duration}ms, created ${chunks.length} chunks`);
+
+    return chunks;
+  } catch (error) {
+    console.error(`${LOG_PREFIX} Semantic chunking failed:`, error);
+    console.log(`${LOG_PREFIX} Falling back to fixed-size chunking`);
+    return chunkText(text, pageNumber, { strategy: 'FIXED_SIZE', chunkSize, chunkOverlap: DEFAULT_CHUNK_OVERLAP });
+  }
+}
+
+export async function chunkTextByPages(
+  pages: { pageNumber: number; content: string }[],
+  config?: ChunkingConfig
+): Promise<TextChunk[]> {
+  const startTime = Date.now();
+  console.log(`${LOG_PREFIX} Starting to chunk text by pages, ${pages.length} pages, config:`, config);
 
   const allChunks: TextChunk[] = [];
 
   for (const page of pages) {
     if (page.content.trim()) {
-      const pageChunks = chunkText(page.content, page.pageNumber);
-      allChunks.push(...pageChunks);
+      if (config?.strategy === 'SEMANTIC') {
+        const semanticChunks = await chunkTextSemantic(
+          page.content,
+          page.pageNumber,
+          config.chunkSize ?? DEFAULT_CHUNK_SIZE
+        );
+        allChunks.push(...semanticChunks);
+      } else {
+        const pageChunks = chunkText(page.content, page.pageNumber, config);
+        allChunks.push(...pageChunks);
+      }
     }
   }
 
@@ -467,9 +566,9 @@ export function chunkTextByPages(pages: { pageNumber: number; content: string }[
   return allChunks;
 }
 
-export function getChunkConfig(): { size: number; overlap: number } {
+export function getDefaultChunkConfig(): { size: number; overlap: number } {
   return {
-    size: CHUNK_SIZE,
-    overlap: CHUNK_OVERLAP,
+    size: DEFAULT_CHUNK_SIZE,
+    overlap: DEFAULT_CHUNK_OVERLAP,
   };
 }

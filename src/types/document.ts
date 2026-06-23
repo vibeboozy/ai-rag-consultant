@@ -3,6 +3,14 @@
  * PURPOSE: Core document types used across the application
  */
 
+export type ChunkingStrategy = 'FIXED_SIZE' | 'SEMANTIC';
+
+export interface ChunkingConfig {
+  strategy: ChunkingStrategy;
+  chunkSize?: number;
+  chunkOverlap?: number;
+}
+
 export interface Document {
   id: string;
   filename: string;
@@ -12,6 +20,9 @@ export interface Document {
   pageCount?: number;
   fileSize?: number;
   mimeType: string;
+  chunkingStrategy: ChunkingStrategy;
+  chunkSize?: number;
+  chunkOverlap?: number;
   createdAt: Date;
   updatedAt: Date;
 }

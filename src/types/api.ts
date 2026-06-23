@@ -4,10 +4,15 @@
  * Dependencies: types
  */
 
+import { ChunkingStrategy } from './document';
+
 export interface UploadRequest {
   filename: string;
   fileSize: number;
   mimeType: string;
+  chunkingStrategy?: ChunkingStrategy;
+  chunkSize?: number;
+  chunkOverlap?: number;
 }
 
 export interface UploadResponse {

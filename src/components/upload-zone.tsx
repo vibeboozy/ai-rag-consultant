@@ -11,15 +11,19 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { Upload, File, X, Loader2, CheckCircle, AlertCircle, FileText, Sparkles } from 'lucide-react';
-import { useDocumentStore } from '@/stores/document-store';
+import { Upload, File, X, Loader2, CheckCircle, AlertCircle, FileText, Sparkles, Settings2, Layers, Brain } from 'lucide-react';
+import { useDocumentStore, type ChunkingStrategy } from '@/stores/document-store';
 
 export function UploadZone() {
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const { uploadProgress, setUploadProgress, addDocument } = useDocumentStore();
+  const [showSettings, setShowSettings] = useState(false);
+  const [chunkingStrategy, setChunkingStrategy] = useState<ChunkingStrategy>('FIXED_SIZE');
+  const [chunkSize, setChunkSize] = useState(1000);
+  const [chunkOverlap, setChunkOverlap] = useState(100);
+  const { uploadProgress, setUploadProgress, addDocument, chunkingSettings, setChunkingSettings } = useDocumentStore();
 
   const ALLOWED_TYPES = [
     'application/pdf',
@@ -77,6 +81,15 @@ export function UploadZone() {
   const handleUpload = async () => {
     if (!file) return;
 
+    if (chunkingStrategy === 'FIXED_SIZE' && (chunkSize < 100 || chunkSize > 10000)) {
+      setUploadError('Chunk size must be between 100 and 10000 characters');
+      return;
+    }
+    if (chunkingStrategy === 'FIXED_SIZE' && (chunkOverlap < 0 || chunkOverlap > 1000)) {
+      setUploadError('Overlap must be between 0 and 1000 characters');
+      return;
+    }
+
     setIsUploading(true);
     setUploadError(null);
     setUploadProgress(0);
@@ -92,14 +105,22 @@ export function UploadZone() {
 
       setUploadProgress(20);
 
+      const uploadData: Record<string, unknown> = {
+        filename: file.name,
+        mimeType: file.type,
+        data: base64,
+        chunkingStrategy: chunkingStrategy,
+      };
+
+      if (chunkingStrategy === 'FIXED_SIZE') {
+        uploadData.chunkSize = chunkSize;
+        uploadData.chunkOverlap = chunkOverlap;
+      }
+
       const response = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filename: file.name,
-          mimeType: file.type,
-          data: base64,
-        }),
+        body: JSON.stringify(uploadData),
       });
 
       setUploadProgress(60);
@@ -119,6 +140,9 @@ export function UploadZone() {
         status: 'pending',
         progress: 0,
         createdAt: new Date(),
+        chunkingStrategy: chunkingStrategy,
+        chunkSize: chunkingStrategy === 'FIXED_SIZE' ? chunkSize : undefined,
+        chunkOverlap: chunkingStrategy === 'FIXED_SIZE' ? chunkOverlap : undefined,
       });
 
       setFile(null);
@@ -220,6 +244,88 @@ export function UploadZone() {
               </div>
             )}
 
+            {showSettings && (
+              <div className="border-t border-border pt-4 mt-4 animate-fade-in">
+                <div className="flex items-center gap-2 mb-3">
+                  <Settings2 className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Chunking Settings</span>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs text-muted-foreground mb-1 block">Strategy</label>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setChunkingStrategy('FIXED_SIZE')}
+                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-all ${
+                          chunkingStrategy === 'FIXED_SIZE'
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                      >
+                        <Layers className="h-4 w-4" />
+                        Fixed Size
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChunkingStrategy('SEMANTIC')}
+                        className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-sm transition-all ${
+                          chunkingStrategy === 'SEMANTIC'
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                      >
+                        <Brain className="h-4 w-4" />
+                        AI Semantic
+                      </button>
+                    </div>
+                  </div>
+
+                  {chunkingStrategy === 'FIXED_SIZE' && (
+                    <>
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Chunk Size (characters)</label>
+                        <input
+                          type="number"
+                          value={chunkSize}
+                          onChange={(e) => setChunkSize(parseInt(e.target.value) || 1000)}
+                          className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
+                        />
+                        {chunkSize < 100 && (
+                          <p className="text-xs text-destructive mt-1">Minimum chunk size is 100 characters</p>
+                        )}
+                        {chunkSize > 10000 && (
+                          <p className="text-xs text-destructive mt-1">Maximum chunk size is 10000 characters</p>
+                        )}
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Overlap (characters)</label>
+                        <input
+                          type="number"
+                          value={chunkOverlap}
+                          onChange={(e) => setChunkOverlap(parseInt(e.target.value) || 0)}
+                          className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
+                        />
+                        {chunkOverlap < 0 && (
+                          <p className="text-xs text-destructive mt-1">Overlap cannot be negative</p>
+                        )}
+                        {chunkOverlap > 1000 && (
+                          <p className="text-xs text-destructive mt-1">Maximum overlap is 1000 characters</p>
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  {chunkingStrategy === 'SEMANTIC' && (
+                    <div className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
+                      <p>AI will analyze your document and split it at logical boundaries (paragraphs, sections, headers) for better context understanding.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="flex gap-2 pt-2">
               <button
                 onClick={(e) => { e.stopPropagation(); handleUpload(); }}
@@ -237,6 +343,13 @@ export function UploadZone() {
                     Upload
                   </>
                 )}
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); setShowSettings(!showSettings); }}
+                className={`btn btn-secondary ${showSettings ? 'bg-primary/10' : ''}`}
+                disabled={isUploading}
+              >
+                <Settings2 className="h-4 w-4" />
               </button>
               <button
                 onClick={(e) => { e.stopPropagation(); handleClear(); }}

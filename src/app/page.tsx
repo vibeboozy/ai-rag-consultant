@@ -13,7 +13,7 @@ import { UploadZone } from '@/components/upload-zone';
 import { ChatInterface } from '@/components/chat-interface';
 import { ProcessingStatus } from '@/components/processing-status';
 import { useDocumentStore } from '@/stores/document-store';
-import { FileText, MessageSquare, CheckCircle, Loader2, XCircle, Clock } from 'lucide-react';
+import { FileText, MessageSquare, CheckCircle, Loader2, XCircle, Clock, Layers, Brain } from 'lucide-react';
 
 function getStatusIcon(status: string) {
   switch (status) {
@@ -116,6 +116,26 @@ export default function HomePage() {
                               {getStatusLabel(doc.status)}
                               {doc.progress > 0 && doc.progress < 100 && ` • ${doc.progress}%`}
                             </p>
+                            {doc.status === 'completed' && (
+                              <div className="flex items-center gap-1 mt-1">
+                                {doc.chunkingStrategy === 'FIXED_SIZE' ? (
+                                  <>
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">
+                                      <Layers className="h-3 w-3" />
+                                      Fixed
+                                    </span>
+                                    <span className="text-[10px] text-muted-foreground">
+                                      {doc.chunkSize}/{doc.chunkOverlap}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">
+                                    <Brain className="h-3 w-3" />
+                                    AI Semantic
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       ))}

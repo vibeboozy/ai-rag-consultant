@@ -21,26 +21,38 @@
 
         <Rule id="db-003" severity="must">
             <Title>Document Model</Title>
-            <Description>Store document metadata with status tracking.</Description>
+            <Description>Store document metadata with status tracking and chunking configuration.</Description>
             <Schema>
 model Document {
-  id          String   @id @default(uuid())
-  filename    String
-  mimeType    String
-  storagePath String
-  status      ProcessingStatus @default(PENDING)
-  pageCount   Int?
-  error       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  messages    ChatMessage[]
+  id               String           @id @default(uuid())
+  filename         String
+  filePath         String
+  status           DocumentStatus   @default(PENDING)
+  error            String?
+  pageCount        Int?
+  fileSize         Int?
+  mimeType         String           @default("application/pdf")
+  chunkingStrategy ChunkingStrategy @default(FIXED_SIZE)
+  chunkSize        Int?             // Only populated for FIXED_SIZE strategy
+  chunkOverlap     Int?             // Only populated for FIXED_SIZE strategy
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  chunks           Chunk[]
 }
 
-enum ProcessingStatus {
+enum DocumentStatus {
   PENDING
-  PROCESSING
-  READY
-  ERROR
+  PARSING
+  CHUNKING
+  EMBEDDING
+  INDEXING
+  COMPLETED
+  FAILED
+}
+
+enum ChunkingStrategy {
+  FIXED_SIZE
+  SEMANTIC
 }
             </Schema>
         </Rule>
@@ -100,11 +112,10 @@ Distance: Cosine
 
         <Rule id="db-009" severity="must">
             <Title>Payload Structure</Title>
-            <Description>Always include documentId, chunkIndex, and text in payload for retrieval.</Description>
+            <Description>Always include documentId, pageNumber, and text in payload for retrieval.</Description>
             <Payload>
 {
   documentId: string,
-  chunkIndex: number,
   pageNumber: number | null,
   text: string
 }
@@ -149,6 +160,11 @@ Distance: Cosine
         <Rule id="db-016" severity="should">
             <Title>Vector Cleanup</Title>
             <Description>When deleting documents, ensure both PostgreSQL and Qdrant are updated atomically where possible.</Description>
+        </Rule>
+
+        <Rule id="db-017" severity="must">
+            <Title>Chunking Strategy Storage</Title>
+            <Description>For SEMANTIC chunking strategy, do not store chunkSize/chunkOverlap in database (not applicable). Only store these fields for FIXED_SIZE strategy.</Description>
         </Rule>
     </DataRetention>
 </DatabaseRules>

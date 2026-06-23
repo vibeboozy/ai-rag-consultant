@@ -15,6 +15,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { saveUploadedFile } from '@/services/storage';
 import { createDocument, processDocument } from '@/services/document';
+import type { ChunkingStrategy } from '@/types/document';
 
 const LOG_PREFIX = '[API:Upload]';
 
@@ -26,9 +27,14 @@ const ALLOWED_MIME_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
 
+const ALLOWED_CHUNKING_STRATEGIES: ChunkingStrategy[] = ['FIXED_SIZE', 'SEMANTIC'];
+
 const uploadSchema = z.object({
   filename: z.string().min(1).max(255),
   mimeType: z.string().default('application/pdf'),
+  chunkingStrategy: z.enum(['FIXED_SIZE', 'SEMANTIC']).default('FIXED_SIZE'),
+  chunkSize: z.number().min(100).max(10000).optional(),
+  chunkOverlap: z.number().min(0).max(1000).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -79,7 +85,10 @@ export async function POST(request: NextRequest) {
       validated.filename,
       filePath,
       buffer.length,
-      validated.mimeType
+      validated.mimeType,
+      validated.chunkingStrategy as ChunkingStrategy,
+      validated.chunkSize,
+      validated.chunkOverlap
     );
 
     setTimeout(async () => {

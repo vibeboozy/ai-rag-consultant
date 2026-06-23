@@ -1,7 +1,7 @@
 /**
  * ANCHOR: service_document
  * PURPOSE: Document lifecycle management - upload, parse, chunk, track status
- * Dependencies: prisma, parser, vector, embedding
+ * Dependencies: prisma, parser, vector, embedding, types
  * CRITICAL:
  *   - All operations must update document status in DB
  *   - Parsing errors should mark document as failed
@@ -15,6 +15,7 @@ import { embedBatch } from './embedding';
 import { indexChunks, deleteChunks as deleteVectorChunks } from './vector';
 import fs from 'fs';
 import path from 'path';
+import type { ChunkingConfig, ChunkingStrategy } from '@/types/document';
 
 const LOG_PREFIX = '[DOCUMENT]';
 
@@ -34,6 +35,9 @@ export interface Document {
   status: DocumentStatus;
   error?: string;
   pageCount?: number;
+  chunkingStrategy: ChunkingStrategy;
+  chunkSize?: number;
+  chunkOverlap?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -59,21 +63,52 @@ export async function createDocument(
   filename: string,
   filePath: string,
   fileSize: number,
-  mimeType: string = 'application/pdf'
+  mimeType: string = 'application/pdf',
+  chunkingStrategy: ChunkingStrategy = 'FIXED_SIZE',
+  chunkSize?: number,
+  chunkOverlap?: number
 ): Promise<Document> {
   const startTime = Date.now();
-  console.log(`${LOG_PREFIX} Creating document: ${filename}, path: ${filePath}`);
+  console.log(`${LOG_PREFIX} Creating document: ${filename}, path: ${filePath}, chunkingStrategy: ${chunkingStrategy}`);
 
   try {
+    const documentData: {
+      filename: string;
+      filePath: string;
+      fileSize: number;
+      mimeType: string;
+      status: 'PENDING';
+      chunkingStrategy: ChunkingStrategy;
+      chunkSize?: number;
+      chunkOverlap?: number;
+    } = {
+      filename,
+      filePath,
+      fileSize,
+      mimeType,
+      status: 'PENDING',
+      chunkingStrategy,
+    };
+
+    if (chunkingStrategy === 'FIXED_SIZE' && chunkSize !== undefined && chunkOverlap !== undefined) {
+      documentData.chunkSize = chunkSize;
+      documentData.chunkOverlap = chunkOverlap;
+    }
+
     const document = await prisma.document.create({
-      data: {
-        filename,
-        filePath,
-        fileSize,
-        mimeType,
-        status: 'PENDING',
-      },
-    });
+      data: documentData,
+    }) as {
+      id: string;
+      filename: string;
+      filePath: string;
+      status: string;
+      pageCount: number | null;
+      chunkingStrategy: string;
+      chunkSize: number | null;
+      chunkOverlap: number | null;
+      createdAt: Date;
+      updatedAt: Date;
+    };
 
     const duration = Date.now() - startTime;
     console.log(`${LOG_PREFIX} Document created in ${duration}ms, ID: ${document.id}`);
@@ -84,6 +119,9 @@ export async function createDocument(
       filePath: document.filePath,
       status: document.status as DocumentStatus,
       pageCount: document.pageCount || undefined,
+      chunkingStrategy: document.chunkingStrategy as ChunkingStrategy,
+      chunkSize: document.chunkSize ?? undefined,
+      chunkOverlap: document.chunkOverlap ?? undefined,
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
     };
@@ -100,13 +138,31 @@ export async function processDocument(documentId: string): Promise<void> {
   try {
     const document = await prisma.document.findUnique({
       where: { id: documentId },
-    });
+    }) as {
+      id: string;
+      filename: string;
+      filePath: string;
+      mimeType: string;
+      status: string;
+      chunkingStrategy: string;
+      chunkSize: number | null;
+      chunkOverlap: number | null;
+    } | null;
 
     if (!document) {
       throw new Error(`Document not found: ${documentId}`);
     }
 
     console.log(`${LOG_PREFIX} Document found: ${document.filename}, path: ${document.filePath}`);
+
+    const chunkingStrategy = document.chunkingStrategy as ChunkingStrategy;
+    const chunkConfig: ChunkingConfig = {
+      strategy: chunkingStrategy,
+      chunkSize: chunkingStrategy === 'FIXED_SIZE' ? (document.chunkSize ?? 1000) : 1000,
+      chunkOverlap: chunkingStrategy === 'FIXED_SIZE' ? (document.chunkOverlap ?? 100) : 100,
+    };
+
+    console.log(`${LOG_PREFIX} Using chunking strategy: ${chunkingStrategy}, config:`, chunkConfig);
 
     await updateDocumentStatus(documentId, 'PARSING');
     console.log(`${LOG_PREFIX} Status updated to PARSING`);
@@ -129,7 +185,7 @@ export async function processDocument(documentId: string): Promise<void> {
     await updateDocumentStatus(documentId, 'CHUNKING');
     console.log(`${LOG_PREFIX} Status updated to CHUNKING`);
 
-    const chunks = chunkTextByPages(parsed.pages);
+    const chunks = await chunkTextByPages(parsed.pages, chunkConfig);
     console.log(`${LOG_PREFIX} Text chunked, chunks: ${chunks.length}`);
 
     await updateDocumentStatus(documentId, 'EMBEDDING');
@@ -218,7 +274,19 @@ export async function getDocument(documentId: string): Promise<Document | null> 
   try {
     const document = await prisma.document.findUnique({
       where: { id: documentId },
-    });
+    }) as {
+      id: string;
+      filename: string;
+      filePath: string;
+      status: string;
+      error: string | null;
+      pageCount: number | null;
+      chunkingStrategy: string;
+      chunkSize: number | null;
+      chunkOverlap: number | null;
+      createdAt: Date;
+      updatedAt: Date;
+    } | null;
 
     if (!document) {
       console.log(`${LOG_PREFIX} Document not found: ${documentId}`);
@@ -232,6 +300,9 @@ export async function getDocument(documentId: string): Promise<Document | null> 
       status: document.status as DocumentStatus,
       error: document.error || undefined,
       pageCount: document.pageCount || undefined,
+      chunkingStrategy: document.chunkingStrategy as ChunkingStrategy,
+      chunkSize: document.chunkSize ?? undefined,
+      chunkOverlap: document.chunkOverlap ?? undefined,
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
     };
@@ -251,16 +322,34 @@ export async function listDocuments(): Promise<Document[]> {
 
     console.log(`${LOG_PREFIX} Found ${documents.length} documents`);
 
-    return documents.map((doc: { id: string; filename: string; filePath: string; status: string; error: string | null; pageCount: number | null; createdAt: Date; updatedAt: Date }) => ({
-      id: doc.id,
-      filename: doc.filename,
-      filePath: doc.filePath,
-      status: doc.status as DocumentStatus,
-      error: doc.error || undefined,
-      pageCount: doc.pageCount || undefined,
-      createdAt: doc.createdAt,
-      updatedAt: doc.updatedAt,
-    }));
+    return documents.map((doc) => {
+      const d = doc as {
+        id: string;
+        filename: string;
+        filePath: string;
+        status: string;
+        error: string | null;
+        pageCount: number | null;
+        chunkingStrategy: string;
+        chunkSize: number | null;
+        chunkOverlap: number | null;
+        createdAt: Date;
+        updatedAt: Date;
+      };
+      return {
+        id: d.id,
+        filename: d.filename,
+        filePath: d.filePath,
+        status: d.status as DocumentStatus,
+        error: d.error || undefined,
+        pageCount: d.pageCount || undefined,
+        chunkingStrategy: d.chunkingStrategy as ChunkingStrategy,
+        chunkSize: d.chunkSize ?? undefined,
+        chunkOverlap: d.chunkOverlap ?? undefined,
+        createdAt: d.createdAt,
+        updatedAt: d.updatedAt,
+      };
+    });
   } catch (error) {
     console.error(`${LOG_PREFIX} Failed to list documents:`, error);
     throw error;

@@ -110,6 +110,11 @@ const handleChat = async (req: Request) => {
             <Title>Optimistic Updates</Title>
             <Description>Use optimistic UI updates for better perceived performance.</Description>
         </Rule>
+
+        <Rule id="cs-018" severity="should">
+            <Title>Chunking Strategy Configuration</Title>
+            <Description>When using FIXED_SIZE strategy, always validate chunkSize (100-10000) and chunkOverlap (0-1000). For SEMANTIC strategy, these values are not used.</Description>
+        </Rule>
     </General>
 
     <React>

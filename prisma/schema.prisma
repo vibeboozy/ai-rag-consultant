@@ -25,18 +25,26 @@ enum DocumentStatus {
   FAILED
 }
 
+enum ChunkingStrategy {
+  FIXED_SIZE
+  SEMANTIC
+}
+
 model Document {
-  id          String         @id @default(uuid())
-  filename    String
-  filePath    String
-  status      DocumentStatus @default(PENDING)
-  error       String?
-  pageCount   Int?
-  fileSize    Int?
-  mimeType    String         @default("application/pdf")
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  chunks      Chunk[]
+  id              String           @id @default(uuid())
+  filename        String
+  filePath        String
+  status          DocumentStatus   @default(PENDING)
+  error           String?
+  pageCount       Int?
+  fileSize        Int?
+  mimeType        String           @default("application/pdf")
+  chunkingStrategy ChunkingStrategy @default(FIXED_SIZE)
+  chunkSize       Int?
+  chunkOverlap    Int?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  chunks          Chunk[]
 
   @@map("documents")
 }

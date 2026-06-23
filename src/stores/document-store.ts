@@ -18,6 +18,8 @@ export type DocumentStatus =
   | 'completed'
   | 'failed';
 
+export type ChunkingStrategy = 'FIXED_SIZE' | 'SEMANTIC';
+
 export interface Document {
   id: string;
   filename: string;
@@ -25,7 +27,16 @@ export interface Document {
   progress: number;
   error?: string;
   pageCount?: number;
+  chunkingStrategy: ChunkingStrategy;
+  chunkSize?: number;
+  chunkOverlap?: number;
   createdAt: Date;
+}
+
+export interface ChunkingSettings {
+  strategy: ChunkingStrategy;
+  chunkSize: number;
+  chunkOverlap: number;
 }
 
 interface DocumentState {
@@ -33,6 +44,7 @@ interface DocumentState {
   selectedDocumentIds: string[];
   processingStatus: DocumentStatus | null;
   uploadProgress: number;
+  chunkingSettings: ChunkingSettings;
 
   addDocument: (document: Document) => void;
   updateDocument: (id: string, updates: Partial<Document>) => void;
@@ -42,13 +54,21 @@ interface DocumentState {
   setProcessingStatus: (status: DocumentStatus | null) => void;
   setUploadProgress: (progress: number) => void;
   clearError: (id: string) => void;
+  setChunkingSettings: (settings: Partial<ChunkingSettings>) => void;
 }
+
+const DEFAULT_CHUNKING_SETTINGS: ChunkingSettings = {
+  strategy: 'FIXED_SIZE',
+  chunkSize: 1000,
+  chunkOverlap: 100,
+};
 
 export const useDocumentStore = create<DocumentState>((set) => ({
   documents: [],
   selectedDocumentIds: [],
   processingStatus: null,
   uploadProgress: 0,
+  chunkingSettings: DEFAULT_CHUNKING_SETTINGS,
 
   addDocument: (document) =>
     set((state) => ({
@@ -91,5 +111,10 @@ export const useDocumentStore = create<DocumentState>((set) => ({
       documents: state.documents.map((doc) =>
         doc.id === id ? { ...doc, error: undefined } : doc
       ),
+    })),
+
+  setChunkingSettings: (settings) =>
+    set((state) => ({
+      chunkingSettings: { ...state.chunkingSettings, ...settings },
     })),
 }));
