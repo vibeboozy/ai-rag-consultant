@@ -245,6 +245,67 @@
                 <Item>Clean, production-ready codebase</Item>
             </Deliverables>
         </Phase>
+
+        <Phase id="6" name="RAG Evaluation" duration="2-3 days">
+            <Objective>Implement Ragas-like evaluation for RAG pipeline quality assessment</Objective>
+            <Tasks>
+                <Task id="6.1" name="Design evaluation database schema">
+                    <Schema>
+                        <Table>EvaluationResult</Table>
+                    </Schema>
+                    <Command>Add EvaluationResult model to Prisma schema</Command>
+                </Task>
+                <Task id="6.2" name="Implement evaluation service">
+                    <Responsibility>Generate test questions, run RAG pipeline, evaluate with LLM-as-judge</Responsibility>
+                    <Implementation>
+                        <File>src/services/ragas-eval.ts</File>
+                    </Implementation>
+                    <Metrics>
+                        <Metric>Answer Correctness (25%)</Metric>
+                        <Metric>Answer Similarity (15%)</Metric>
+                        <Metric>Answer Relevancy (20%)</Metric>
+                        <Metric>Context Precision (15%)</Metric>
+                        <Metric>Context Recall (15%)</Metric>
+                        <Metric>Faithfulness (10%)</Metric>
+                    </Metrics>
+                </Task>
+                <Task id="6.3" name="Create evaluation API routes">
+                    <Routes>
+                        <Route>POST /api/evaluate - Start evaluation</Route>
+                        <Route>GET /api/evaluate?documentId= - Get results</Route>
+                    </Routes>
+                </Task>
+                <Task id="6.4" name="Build evaluation modal component">
+                    <Features>
+                        <Feature>Evaluation configuration (question count)</Feature>
+                        <Feature>Progress tracking</Feature>
+                        <Feature>Detailed metrics display</Feature>
+                        <Feature>Per-question breakdown</Feature>
+                    </Features>
+                </Task>
+                <Task id="6.5" name="Add evaluation UI to document list">
+                    <Features>
+                        <Feature>Eval button on completed documents</Feature>
+                        <Feature>Score tag with color-coded grade</Feature>
+                        <Feature>Click score to view details</Feature>
+                        <Feature>Immediate score update after evaluation completes</Feature>
+                    </Features>
+                </Task>
+                <Task id="6.6" name="Add error handling modal for failed documents">
+                    <Features>
+                        <Feature>Clickable Error tag on failed documents</Feature>
+                        <Feature>Error modal with document name and error details</Feature>
+                        <Feature>Proper modal close on X button and Close button</Feature>
+                    </Features>
+                </Task>
+            </Tasks>
+            <Deliverables>
+                <Item>Evaluation service with Ragas-like metrics</Item>
+                <Item>Evaluation modal with progress and results</Item>
+                <Item>Score displayed as tag on document cards</Item>
+                <Item>Error modal for failed document processing</Item>
+            </Deliverables>
+        </Phase>
     </Phases>
 
     <Dependencies>
@@ -252,6 +313,7 @@
         <Dep phase="3" requiresPhase="2" />
         <Dep phase="4" requiresPhase="3" />
         <Dep phase="5" requiresPhase="4" />
+        <Dep phase="6" requiresPhase="4" />
     </Dependencies>
 
     <CriticalPath>

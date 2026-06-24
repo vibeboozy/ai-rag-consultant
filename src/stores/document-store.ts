@@ -30,6 +30,8 @@ export interface Document {
   chunkingStrategy: ChunkingStrategy;
   chunkSize?: number;
   chunkOverlap?: number;
+  evaluationScore?: number;
+  evaluationStatus?: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
   createdAt: Date;
 }
 

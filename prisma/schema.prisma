@@ -30,6 +30,13 @@ enum ChunkingStrategy {
   SEMANTIC
 }
 
+enum EvaluationStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
 model Document {
   id              String           @id @default(uuid())
   filename        String
@@ -45,6 +52,7 @@ model Document {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   chunks          Chunk[]
+  evaluation      EvaluationResult?
 
   @@map("documents")
 }
@@ -61,4 +69,24 @@ model Chunk {
 
   @@index([documentId])
   @@map("chunks")
+}
+
+model EvaluationResult {
+  id                String           @id @default(uuid())
+  documentId        String           @unique
+  status            EvaluationStatus @default(PENDING)
+  score             Float            @default(0)
+  answerCorrectness Float            @default(0)
+  answerSimilarity  Float            @default(0)
+  answerRelevancy   Float            @default(0)
+  contextPrecision  Float            @default(0)
+  contextRecall     Float            @default(0)
+  faithfulness      Float            @default(0)
+  testQuestions     Json             @default("[]")
+  error             String?
+  createdAt         DateTime         @default(now())
+  completedAt       DateTime?
+  document          Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("evaluation_results")
 }

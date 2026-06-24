@@ -72,6 +72,7 @@ A Retrieval-Augmented Generation (RAG) system that allows users to upload docume
 6. [x] Processing status indicators
 7. [x] Single-page, responsive design
 8. [x] Configurable chunking strategies (fixed size with overlap, AI-powered semantic chunking)
+9. [x] RAG evaluation using Ragas-like metrics
 
 ## Chunking Strategies
 
@@ -103,6 +104,53 @@ A Retrieval-Augmented Generation (RAG) system that allows users to upload docume
 | Code tutorials | Fixed Size |
 | Procedural guides | Semantic |
 
+## RAG Evaluation
+
+### Overview
+The system includes a RAG evaluation feature using Ragas-like metrics to assess the quality of the RAG pipeline. This helps users understand how well their documents are being indexed and retrieved.
+
+### Evaluation Metrics
+| Metric | Weight | Description |
+|--------|--------|-------------|
+| Answer Correctness | 25% | How accurately does the generated answer match the ground truth? |
+| Answer Similarity | 15% | How semantically similar is the generated answer to the ground truth? |
+| Answer Relevancy | 20% | How relevant is the generated answer to the question? |
+| Context Precision | 15% | How precise and relevant are the retrieved contexts? |
+| Context Recall | 15% | How well do the retrieved contexts cover the information needed? |
+| Faithfulness | 10% | How faithful is the generated answer to the retrieved contexts? |
+
+### Score Grades
+| Score Range | Grade | Color |
+|-------------|-------|-------|
+| 80-100% | Excellent | Green |
+| 60-79% | Good | Blue |
+| 40-59% | Fair | Yellow/Warning |
+| 0-39% | Poor | Red |
+
+### Evaluation Flow
+1. User clicks "Eval" button or score tag on a completed document
+2. Evaluation modal opens with configuration options (question count)
+3. System generates test questions from document content using LLM
+4. For each question:
+   - RAG pipeline is executed (query → embed → search → LLM)
+   - Generated answer is evaluated using LLM-as-judge
+5. Results displayed with detailed metrics and per-question breakdown
+6. Overall score and grade shown, stored in database
+7. Score tag updates immediately on modal close
+
+### Error Handling
+- Failed documents display clickable "Error" tag with AlertTriangle icon
+- Clicking opens error modal with document name and error details
+- Separate modals ensure each document's evaluation/error data is isolated
+
+### API Endpoints
+- `POST /api/evaluate` - Start evaluation for a document
+- `GET /api/evaluate?documentId=` - Get evaluation status and results
+
+### Storage
+- Evaluation results stored in `EvaluationResult` table (one per document)
+- Results include: score, metrics, test questions with generated answers
+
 ## File Structure
 ```
 ai-rag-consultant/
@@ -111,14 +159,20 @@ ai-rag-consultant/
 │   │   ├── api/                # API routes
 │   │   │   ├── upload/         # File upload endpoint
 │   │   │   ├── chat/           # Chat endpoint
-│   │   │   └── status/         # Processing status
+│   │   │   ├── documents/      # Document CRUD
+│   │   │   ├── status/         # Processing status
+│   │   │   └── evaluate/       # RAG evaluation
 │   │   ├── page.tsx            # Main SPA page
 │   │   └── layout.tsx          # Root layout
 │   ├── components/            # React components
+│   │   ├── evaluation-modal.tsx
+│   │   └── ...
 │   ├── services/               # Business logic
-│   ├── lib/                    # Utilities
+│   │   ├── ragas-eval.ts      # RAG evaluation service
+│   │   └── ...
+│   ├── stores/                # Zustand stores
 │   └── types/                  # TypeScript types
-├── prisma/                     # Database schema
+├── prisma/                     # Database schema (with EvaluationResult model)
 ├── qdrant/                     # Qdrant configuration
 ├── rules/                      # Development rules
 ├── context.md                  # This file

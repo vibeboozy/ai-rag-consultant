@@ -80,7 +80,7 @@ export function ProcessingStatus({ documents }: ProcessingStatusProps) {
                 <XCircle className="h-5 w-5 text-destructive" />
               </div>
               <div>
-                <p className="font-medium text-destructive">{failedDoc.filename}</p>
+                <p className="font-medium text-destructive w-[300px] overflow-hidden text-ellipsis">{failedDoc.filename}</p>
                 <p className="text-sm text-muted-foreground">
                   {failedDoc.error || 'Document processing failed. Please try again.'}
                 </p>

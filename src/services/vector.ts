@@ -211,3 +211,49 @@ export async function collectionInfo(): Promise<{ points: number; vectorsSize: n
     return { points: 0, vectorsSize: 0 };
   }
 }
+
+export async function getAllChunks(documentId: string): Promise<VectorChunk[]> {
+  const startTime = Date.now();
+  console.log(`${LOG_PREFIX} Getting all chunks for document: ${documentId}`);
+
+  try {
+    const qdrant = getClient();
+    await ensureCollection();
+
+    const scrollResult = await qdrant.scroll(COLLECTION_NAME, {
+      filter: {
+        must: [
+          {
+            key: 'documentId',
+            match: {
+              value: documentId,
+            },
+          },
+        ],
+      },
+      with_payload: true,
+      limit: 1000,
+    });
+
+    const chunks: VectorChunk[] = scrollResult.points
+      .filter((result) => result.payload !== null && result.payload !== undefined)
+      .map((result) => ({
+        id: String(result.id),
+        documentId: (result.payload as Record<string, unknown>).documentId as string,
+        content: (result.payload as Record<string, unknown>).content as string,
+        pageNumber: (result.payload as Record<string, unknown>).pageNumber as number | undefined,
+        metadata: {
+          startIndex: (result.payload as Record<string, unknown>).startIndex as number,
+          endIndex: (result.payload as Record<string, unknown>).endIndex as number,
+        },
+      }));
+
+    const duration = Date.now() - startTime;
+    console.log(`${LOG_PREFIX} Retrieved ${chunks.length} chunks in ${duration}ms`);
+
+    return chunks;
+  } catch (error) {
+    console.error(`${LOG_PREFIX} Failed to get chunks:`, error);
+    throw error;
+  }
+}

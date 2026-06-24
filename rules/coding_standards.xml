@@ -61,7 +61,7 @@ try {
             <Title>API Response Format</Title>
             <Description>All API routes must use consistent response format.</Description>
             <Format>
-Success: { data: T, error: null }
+Success: { data: &lt;T&gt;, error: null }
 Error: { data: null, error: { code: string, message: string } }
             </Format>
         </Rule>
@@ -115,6 +115,35 @@ const handleChat = async (req: Request) => {
             <Title>Chunking Strategy Configuration</Title>
             <Description>When using FIXED_SIZE strategy, always validate chunkSize (100-10000) and chunkOverlap (0-1000). For SEMANTIC strategy, these values are not used.</Description>
         </Rule>
+
+        <Rule id="cs-019" severity="should">
+            <Title>RAG Evaluation Metrics</Title>
+            <Description>When implementing RAG evaluation, use Ragas-like metrics with LLM-as-judge for assessment.</Description>
+            <Metrics>
+                <Metric name="answer_correctness" weight="0.25">Answer correctness vs ground truth</Metric>
+                <Metric name="answer_similarity" weight="0.15">Semantic similarity to ground truth</Metric>
+                <Metric name="answer_relevancy" weight="0.20">Relevance to question</Metric>
+                <Metric name="context_precision" weight="0.15">Precision of retrieved contexts</Metric>
+                <Metric name="context_recall" weight="0.15">Recall of retrieved contexts</Metric>
+                <Metric name="faithfulness" weight="0.10">Faithfulness to retrieved contexts</Metric>
+            </Metrics>
+        </Rule>
+
+        <Rule id="cs-020" severity="must">
+            <Title>Modal State Reset</Title>
+            <Description>When switching between different data contexts in modals (e.g., different documents), reset all state variables. Use useEffect with data ID as dependency to clear previous data.</Description>
+            <Example language="typescript">
+// When documentId changes, reset evaluation state
+useEffect(() => {
+  setEvaluation(null);
+  setError(null);
+  setShowResults(false);
+}, [documentId]);
+
+// Modal visibility should use both ID and visibility flag
+{errorDocId &amp;&amp; errorModalOpen &amp;&amp; &lt;ErrorModal ... /&gt;}
+            </Example>
+        </Rule>
     </General>
 
     <React>
@@ -163,7 +192,7 @@ export async function POST(request: Request) {
     return Response.json({ data: result, error: null });
   } catch (error) {
     return Response.json(
-      { data: null, error: { code: 'ERROR_CODE', message: error.message } },
+      { data: null, error: { code: 'ERROR_CODE', message: String(error) } },
       { status: 400 }
     );
   }

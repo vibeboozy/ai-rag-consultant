@@ -9,11 +9,13 @@
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { UploadZone } from '@/components/upload-zone';
 import { ChatInterface } from '@/components/chat-interface';
 import { ProcessingStatus } from '@/components/processing-status';
+import { EvaluationModal } from '@/components/evaluation-modal';
 import { useDocumentStore } from '@/stores/document-store';
-import { FileText, MessageSquare, CheckCircle, Loader2, XCircle, Clock, Layers, Brain } from 'lucide-react';
+import { FileText, MessageSquare, CheckCircle, Loader2, XCircle, Clock, Layers, Brain, BarChart3, AlertTriangle, X } from 'lucide-react';
 
 function getStatusIcon(status: string) {
   switch (status) {
@@ -47,6 +49,53 @@ function getStatusLabel(status: string): string {
 
 export default function HomePage() {
   const { documents } = useDocumentStore();
+  const [evalModalOpen, setEvalModalOpen] = useState(false);
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+  const [selectedDocName, setSelectedDocName] = useState('');
+
+  const [errorModalOpen, setErrorModalOpen] = useState(false);
+  const [errorDocId, setErrorDocId] = useState<string | null>(null);
+  const [errorDocName, setErrorDocName] = useState('');
+  const [errorDocError, setErrorDocError] = useState<string>('');
+
+  const [evaluations, setEvaluations] = useState<Record<string, { score: number; status: string }>>({});
+
+  useEffect(() => {
+    const fetchEvaluations = async () => {
+      const evalData: Record<string, { score: number; status: string }> = {};
+      for (const doc of documents) {
+        if (doc.status === 'completed') {
+          try {
+            const response = await fetch(`/api/evaluate?documentId=${doc.id}`);
+            const data = await response.json();
+            if (data.data) {
+              evalData[doc.id] = { score: data.data.score, status: data.data.status };
+            }
+          } catch {
+            // Ignore errors
+          }
+        }
+      }
+      setEvaluations(evalData);
+    };
+
+    if (documents.length > 0) {
+      fetchEvaluations();
+    }
+  }, [documents]);
+
+  const openEvalModal = (docId: string, docName: string) => {
+    setSelectedDocId(docId);
+    setSelectedDocName(docName);
+    setEvalModalOpen(true);
+  };
+
+  const openErrorModal = (docId: string, docName: string, error: string) => {
+    setErrorDocId(docId);
+    setErrorDocName(docName);
+    setErrorDocError(error);
+    setErrorModalOpen(true);
+  };
 
   const completedCount = documents.filter((d) => d.status === 'completed').length;
   const processingCount = documents.filter(
@@ -117,7 +166,7 @@ export default function HomePage() {
                               {doc.progress > 0 && doc.progress < 100 && ` • ${doc.progress}%`}
                             </p>
                             {doc.status === 'completed' && (
-                              <div className="flex items-center gap-1 mt-1">
+                              <div className="flex items-center gap-1 mt-1 flex-wrap">
                                 {doc.chunkingStrategy === 'FIXED_SIZE' ? (
                                   <>
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">
@@ -134,6 +183,52 @@ export default function HomePage() {
                                     AI Semantic
                                   </span>
                                 )}
+                                {evaluations[doc.id] && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium cursor-pointer hover:opacity-80 ${
+                                      evaluations[doc.id].score >= 0.8
+                                        ? 'bg-success/10 text-success'
+                                        : evaluations[doc.id].score >= 0.6
+                                        ? 'bg-primary/10 text-primary'
+                                        : evaluations[doc.id].score >= 0.4
+                                        ? 'bg-warning/10 text-warning'
+                                        : 'bg-destructive/10 text-destructive'
+                                    }`}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEvalModal(doc.id, doc.filename);
+                                    }}
+                                  >
+                                    <BarChart3 className="h-3 w-3" />
+                                    {(evaluations[doc.id].score * 100).toFixed(0)}%
+                                  </span>
+                                )}
+                                {doc.status === 'completed' && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEvalModal(doc.id, doc.filename);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground text-[10px] font-medium hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                                  >
+                                    <BarChart3 className="h-3 w-3" />
+                                    Eval
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            {doc.status === 'failed' && doc.error && (
+                              <div className="flex items-center gap-1 mt-1">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openErrorModal(doc.id, doc.filename, doc.error || 'Unknown error');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-destructive/10 text-destructive text-[10px] font-medium hover:bg-destructive/20 transition-colors cursor-pointer"
+                                >
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Error
+                                </button>
                               </div>
                             )}
                           </div>
@@ -163,6 +258,66 @@ export default function HomePage() {
           </section>
         </div>
       </div>
+
+      {selectedDocId && (
+        <EvaluationModal
+          isOpen={evalModalOpen}
+          onClose={() => {
+            setEvalModalOpen(false);
+            const fetchEval = async () => {
+              try {
+                const response = await fetch(`/api/evaluate?documentId=${selectedDocId}`);
+                const data = await response.json();
+                if (data.data) {
+                  setEvaluations(prev => ({
+                    ...prev,
+                    [selectedDocId]: { score: data.data.score, status: data.data.status }
+                  }));
+                }
+              } catch { /* ignore */ }
+            };
+            fetchEval();
+          }}
+          documentId={selectedDocId}
+          documentName={selectedDocName}
+        />
+      )}
+
+      {errorDocId && errorModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setErrorModalOpen(false)} />
+          <div className="relative w-full max-w-md mx-4 bg-card rounded-xl border border-border shadow-xl overflow-hidden animate-fade-in">
+            <div className="flex items-center justify-between p-4 border-b border-border">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-destructive/20 flex items-center justify-center">
+                  <AlertTriangle className="h-5 w-5 text-destructive" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">Processing Error</h2>
+                  <p className="text-xs text-muted-foreground truncate max-w-[200px]">{errorDocName}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setErrorModalOpen(false)}
+                className="p-2 rounded-lg hover:bg-muted/50 transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-4">
+              <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                <p className="text-sm text-destructive font-medium mb-1">Error Details</p>
+                <p className="text-xs text-destructive/80 whitespace-pre-wrap">{errorDocError}</p>
+              </div>
+            </div>
+            <div className="p-4 border-t border-border">
+              <button onClick={() => setErrorModalOpen(false)} className="btn btn-secondary w-full">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

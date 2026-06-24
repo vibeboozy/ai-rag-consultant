@@ -213,6 +213,18 @@ export async function processDocument(documentId: string): Promise<void> {
     await indexChunks(documentId, vectorChunks);
     console.log(`${LOG_PREFIX} Chunks indexed in Qdrant`);
 
+    await prisma.chunk.createMany({
+      data: chunks.map((chunk) => ({
+        id: chunk.id,
+        documentId: documentId,
+        content: chunk.content,
+        pageNumber: chunk.pageNumber,
+        startIndex: chunk.startIndex,
+        endIndex: chunk.endIndex,
+      })),
+    });
+    console.log(`${LOG_PREFIX} Chunks saved to PostgreSQL`);
+
     await updateDocumentStatus(documentId, 'COMPLETED');
     console.log(`${LOG_PREFIX} Status updated to COMPLETED`);
 
