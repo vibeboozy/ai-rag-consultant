@@ -476,26 +476,26 @@ export async function chunkTextSemantic(
   }
 
   try {
-    const prompt = `Analyze the following text and identify logical semantic boundaries for chunking.
-Your task is to divide the text into meaningful, self-contained chunks that represent complete thoughts or sections.
-Return a JSON array where each element represents a chunk with:
-- "start": character index where this chunk starts
-- "end": character index where this chunk ends
-- "content": the actual text content of the chunk
+    const prompt = `Проанализируй следующий текст и определи логические семантические границы для разбиения на чанки.
+Твоя задача — разделить текст на осмысленные, самодостаточные чанки, представляющие законченные мысли или разделы.
+Верни JSON массив, где каждый элемент представляет чанк с:
+- "start": индекс символа, где начинается чанк
+- "end": индекс символа, где заканчивается чанк
+- "content": фактическое текстовое содержимое чанка
 
-Rules:
-1. Each chunk should be semantically coherent (a complete paragraph, section, or thought)
-2. Prefer breaking at natural boundaries: paragraph breaks, section headers, numbered lists, bullet points
-3. If no natural break is nearby, break at sentence boundaries (period + space)
-4. Minimum chunk size: 200 characters (merge smaller chunks if possible)
-5. Maximum chunk size: ${chunkSize * 2} characters
-6. Return between 2-20 chunks depending on text length
-7. Always include ALL text content - no truncation or summarization
+Правила:
+1. Каждый чанк должен быть семантически связным (законченный абзац, раздел или мысль)
+2. Предпочитай разбивку на естественных границах: переносы абзацев, заголовки разделов, нумерованные списки, маркированные пункты
+3. Если рядом нет естественного перерыва, разбивай на границах предложений (точка + пробел)
+4. Минимальный размер чанка: 200 символов (объединяй меньшие чанки при возможности)
+5. Максимальный размер чанка: ${chunkSize * 2} символов
+6. Возвращай от 2 до 20 чанков в зависимости от длины текста
+7. Всегда включай ВЕСЬ текстовый контент — без обрезки или суммаризации
 
-Text to analyze:
-${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for analysis]' : ''}
+Текст для анализа:
+${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Текст обрезан для анализа]' : ''}
 
-Return ONLY the JSON array, no other text.`;
+Верни ТОЛЬКО JSON массив, без другого текста.`;
 
     const response = await chat({
       messages: [

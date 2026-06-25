@@ -57,6 +57,7 @@ interface DocumentState {
   setUploadProgress: (progress: number) => void;
   clearError: (id: string) => void;
   setChunkingSettings: (settings: Partial<ChunkingSettings>) => void;
+  setDocuments: (documents: Document[]) => void;
 }
 
 const DEFAULT_CHUNKING_SETTINGS: ChunkingSettings = {
@@ -119,4 +120,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
     set((state) => ({
       chunkingSettings: { ...state.chunkingSettings, ...settings },
     })),
+
+  setDocuments: (documents) =>
+    set({ documents }),
 }));

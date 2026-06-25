@@ -13,7 +13,7 @@
 import OpenAI from 'openai';
 
 const LOG_PREFIX = '[LLM]';
-const MODEL = 'google/gemma-4-26b-a4b-it:free';
+const MODEL = 'openai/gpt-oss-120b:free';
 const MAX_TOKENS = 4096;
 const MAX_CONTEXT_CHARS = 100000;
 
@@ -53,23 +53,24 @@ function getClient(): OpenAI {
 }
 
 export function buildSystemPrompt(documentContext?: string): string {
-  let prompt = `You are a helpful AI assistant answering questions about uploaded documents.
+  let prompt = `Ты — полезный ИИ-ассистент, отвечающий на вопросы о загруженных документах.
 
-Your guidelines:
-- Only answer questions based on the provided document context
-- If the information is not in the context, say "I don't have enough information in the uploaded documents to answer this question."
-- Be concise and direct in your answers
-- Use the document context to provide accurate, specific answers
-- Format your responses with clear structure when appropriate`;
+Твои правила:
+- Отвечай на вопросы только на основе предоставленного контекста документа
+- Если информации в контексте недостаточно, ответь: "В загруженных документах недостаточно информации для ответа на этот вопрос."
+- Будь краток и прямолинеен в ответах
+- Используй контекст документа для предоставления точных и конкретных ответов
+- Форматируй ответы с чёткой структурой, когда это уместно
+- ОТВЕЧАЙ НА РУССКОМ ЯЗЫКЕ`;
 
   if (documentContext) {
     let truncatedContext = documentContext;
     if (documentContext.length > MAX_CONTEXT_CHARS) {
-      truncatedContext = documentContext.substring(0, MAX_CONTEXT_CHARS) + '\n\n[Context truncated due to length...]';
+      truncatedContext = documentContext.substring(0, MAX_CONTEXT_CHARS) + '\n\n[Контекст обрезан из-за длины...]';
       console.log(`${LOG_PREFIX} Document context truncated from ${documentContext.length} to ${MAX_CONTEXT_CHARS} chars`);
     }
 
-    prompt += `\n\nUse the following document context to answer questions:\n\n${truncatedContext}`;
+    prompt += `\n\nИспользуй следующий контекст документа для ответа на вопросы:\n\n${truncatedContext}`;
   }
 
   return prompt;

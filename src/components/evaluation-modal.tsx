@@ -44,6 +44,7 @@ interface EvaluationData {
     generatedAnswer?: string;
   }>;
   error?: string;
+  durationSeconds: number;
   createdAt: string;
   completedAt?: string;
 }
@@ -58,42 +59,42 @@ const initialMetrics: EvaluationMetrics = {
 };
 
 const metricLabels: Record<keyof EvaluationMetrics, string> = {
-  answer_correctness: 'Answer Correctness',
-  answer_similarity: 'Answer Similarity',
-  answer_relevancy: 'Answer Relevancy',
-  context_precision: 'Context Precision',
-  context_recall: 'Context Recall',
-  faithfulness: 'Faithfulness',
+  answer_correctness: 'Правильность ответа',
+  answer_similarity: 'Семантическое сходство',
+  answer_relevancy: 'Релевантность ответа',
+  context_precision: 'Точность контекста',
+  context_recall: 'Полнота контекста',
+  faithfulness: 'Верность контексту',
 };
 
 const metricDescriptions: Record<keyof EvaluationMetrics, string> = {
-  answer_correctness: 'How accurately does the generated answer match the ground truth?',
-  answer_similarity: 'How semantically similar is the generated answer to the ground truth?',
-  answer_relevancy: 'How relevant is the generated answer to the question?',
-  context_precision: 'How precise and relevant are the retrieved contexts?',
-  context_recall: 'How well do the retrieved contexts cover the information needed?',
-  faithfulness: 'How faithful is the generated answer to the retrieved contexts?',
+  answer_correctness: 'Насколько точно сгенерированный ответ соответствует эталонному?',
+  answer_similarity: 'Насколько семантически схож сгенерированный ответ с эталонным?',
+  answer_relevancy: 'Насколько ответ релевантен вопросу?',
+  context_precision: 'Насколько точны и релевантны извлечённые контексты?',
+  context_recall: 'Насколько хорошо извлечённые контексты покрывают информацию, необходимую для ответа?',
+  faithfulness: 'Насколько сгенерированный ответ верен извлечённым контекстам?',
 };
 
 function getScoreGrade(score: number): { label: string; color: string; bgColor: string } {
-  if (score >= 0.8) return { label: 'Excellent', color: 'text-success', bgColor: 'bg-success/15' };
-  if (score >= 0.6) return { label: 'Good', color: 'text-primary', bgColor: 'bg-primary/15' };
-  if (score >= 0.4) return { label: 'Fair', color: 'text-warning', bgColor: 'bg-warning/15' };
-  return { label: 'Poor', color: 'text-destructive', bgColor: 'bg-destructive/15' };
+  if (score >= 0.8) return { label: 'Отлично', color: 'text-success', bgColor: 'bg-success/15' };
+  if (score >= 0.6) return { label: 'Хорошо', color: 'text-primary', bgColor: 'bg-primary/15' };
+  if (score >= 0.4) return { label: 'Средне', color: 'text-warning', bgColor: 'bg-warning/15' };
+  return { label: 'Плохо', color: 'text-destructive', bgColor: 'bg-destructive/15' };
 }
 
 function getStatusInfo(status: EvaluationStatus): { icon: React.ReactNode; label: string; color: string } {
   switch (status) {
     case 'PENDING':
-      return { icon: <Clock className="h-4 w-4" />, label: 'Pending', color: 'text-muted-foreground' };
+      return { icon: <Clock className="h-4 w-4" />, label: 'Ожидание', color: 'text-muted-foreground' };
     case 'RUNNING':
-      return { icon: <Loader2 className="h-4 w-4 animate-spin" />, label: 'Running', color: 'text-primary' };
+      return { icon: <Loader2 className="h-4 w-4 animate-spin" />, label: 'Выполняется', color: 'text-primary' };
     case 'COMPLETED':
-      return { icon: <CheckCircle className="h-4 w-4" />, label: 'Completed', color: 'text-success' };
+      return { icon: <CheckCircle className="h-4 w-4" />, label: 'Завершено', color: 'text-success' };
     case 'FAILED':
-      return { icon: <XCircle className="h-4 w-4" />, label: 'Failed', color: 'text-destructive' };
+      return { icon: <XCircle className="h-4 w-4" />, label: 'Ошибка', color: 'text-destructive' };
     default:
-      return { icon: <Clock className="h-4 w-4" />, label: 'Unknown', color: 'text-muted-foreground' };
+      return { icon: <Clock className="h-4 w-4" />, label: 'Неизвестно', color: 'text-muted-foreground' };
   }
 }
 
@@ -133,7 +134,7 @@ function QuestionAccordion({ question, index }: { question: EvaluationData['test
           <span className="text-xs font-medium text-muted-foreground">
             Q{index + 1}
           </span>
-          <span className="text-sm truncate">{question.question}</span>
+          <span className="text-sm">{question.question}</span>
         </div>
         {isOpen ? (
           <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" />
@@ -145,14 +146,14 @@ function QuestionAccordion({ question, index }: { question: EvaluationData['test
         <div className="p-3 space-y-3 bg-card">
           <div>
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Ground Truth
+              Эталонный ответ
             </span>
             <p className="text-sm mt-1">{question.answer}</p>
           </div>
           {question.generatedAnswer && (
             <div>
               <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Generated Answer
+                Сгенерированный ответ
               </span>
               <p className="text-sm mt-1">{question.generatedAnswer}</p>
             </div>
@@ -192,7 +193,7 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
         setShowResults(false);
       }
     } catch {
-      setError('Failed to fetch evaluation');
+      setError('Не удалось получить оценку');
       setEvaluation(null);
     }
   }, [documentId]);
@@ -243,7 +244,7 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
 
       await fetchEvaluation();
     } catch {
-      setError('Failed to start evaluation');
+      setError('Не удалось запустить оценку');
       setIsEvaluating(false);
     } finally {
       setIsLoading(false);
@@ -266,13 +267,13 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
               <BarChart3 className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold">RAG Evaluation</h2>
+              <h2 className="text-lg font-semibold">Оценка RAG</h2>
               <p className="text-xs text-muted-foreground truncate max-w-[200px]">{documentName}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-muted/50 transition-colors"
+            className="p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -282,34 +283,34 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
           {!evaluation && !isEvaluating && (
             <div className="space-y-4">
               <div className="p-4 bg-muted/30 rounded-lg">
-                <h3 className="text-sm font-medium mb-2">About RAG Evaluation</h3>
+                <h3 className="text-sm font-medium mb-2">Оценка RAG</h3>
                 <p className="text-xs text-muted-foreground mb-3">
-                  Evaluation uses Ragas metrics to assess your RAG pipeline quality. It generates
-                  test questions from your document, runs them through the RAG pipeline, and
-                  evaluates the responses using LLM-as-judge.
+                  Оценка использует метрики Ragas для оценки качества вашего RAG конвейера. Она генерирует
+                  тестовые вопросы из вашего документа, прогоняет их через RAG конвейер и
+                  оценивает ответы с помощью LLM-as-judge.
                 </p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-3 w-3 text-success" />
-                    <span>Answer Correctness</span>
+                    <span>Правильность ответа</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-3 w-3 text-success" />
-                    <span>Context Precision</span>
+                    <span>Точность контекста</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-3 w-3 text-success" />
-                    <span>Faithfulness</span>
+                    <span>Верность контексту</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle className="h-3 w-3 text-success" />
-                    <span>Answer Relevancy</span>
+                    <span>Релевантность ответа</span>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Number of Test Questions</label>
+                <label className="text-sm font-medium">Количество тестовых вопросов</label>
                 <select
                   value={questionCount}
                   onChange={(e) => setQuestionCount(Number(e.target.value))}
@@ -317,12 +318,12 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
                 >
                   {[3, 5, 10, 15, 20].map((n) => (
                     <option key={n} value={n}>
-                      {n} questions
+                      {n} вопросов
                     </option>
                   ))}
                 </select>
                 <p className="text-xs text-muted-foreground">
-                  More questions = more accurate evaluation but takes longer
+                  Больше вопросов = точнее оценка, но занимает больше времени
                 </p>
               </div>
 
@@ -334,12 +335,12 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
                 {isLoading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Starting...
+                    Запуск...
                   </>
                 ) : (
                   <>
                     <Play className="h-4 w-4" />
-                    Start Evaluation
+                    Начать оценку
                   </>
                 )}
               </button>
@@ -349,9 +350,9 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
           {isEvaluating && !evaluation && (
             <div className="flex flex-col items-center justify-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-              <p className="text-sm font-medium">Starting evaluation...</p>
+              <p className="text-sm font-medium">Запуск оценки...</p>
               <p className="text-xs text-muted-foreground mt-1">
-                This may take a few seconds
+                Это может занять несколько секунд
               </p>
             </div>
           )}
@@ -360,11 +361,11 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
             <div className="space-y-4">
               <div className="flex items-center justify-center gap-3 p-4">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                <span className="text-sm font-medium">Evaluation in progress...</span>
+                <span className="text-sm font-medium">Оценка выполняется...</span>
               </div>
               <div className="space-y-2">
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Progress</span>
+                  <span className="text-muted-foreground">Прогресс</span>
                   <span>{Math.round(evaluation.score * 100)}%</span>
                 </div>
                 <div className="progress-bar">
@@ -375,7 +376,7 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
                 </div>
               </div>
               <p className="text-xs text-muted-foreground text-center">
-                Running RAG pipeline and evaluating responses. This typically takes 30-60 seconds.
+                Выполнение RAG конвейера и оценка ответов. Обычно занимает 30-60 секунд.
               </p>
             </div>
           )}
@@ -385,7 +386,7 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
               <div className="flex items-center gap-3 p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
                 <XCircle className="h-5 w-5 text-destructive" />
                 <div>
-                  <p className="text-sm font-medium text-destructive">Evaluation Failed</p>
+                  <p className="text-sm font-medium text-destructive">Оценка не удалась</p>
                   <p className="text-xs text-muted-foreground">{evaluation.error}</p>
                 </div>
               </div>
@@ -394,7 +395,7 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
                 className="btn btn-secondary w-full"
               >
                 <RotateCcw className="h-4 w-4" />
-                Retry Evaluation
+                Повторить оценку
               </button>
             </div>
           )}
@@ -404,28 +405,38 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <CheckCircle className="h-4 w-4 text-success" />
-                  <span className="text-sm font-medium">Evaluation Complete</span>
+                  <span className="text-sm font-medium">Оценка завершена</span>
                 </div>
                 <button
                   onClick={startEvaluation}
                   className="btn btn-ghost text-xs"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Re-run
+                  Перезапустить
                 </button>
               </div>
 
               <div className="p-4 bg-muted/30 rounded-lg">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium">Overall Score</span>
+                  <span className="text-sm font-medium">Общая оценка</span>
                   <span className={`text-2xl font-bold ${scoreGrade?.color}`}>
                     {(evaluation.score * 100).toFixed(0)}%
                   </span>
                 </div>
-                <div className={`inline-flex items-center gap-1 px-2 py-1 rounded ${scoreGrade?.bgColor}`}>
-                  <span className={`text-xs font-medium ${scoreGrade?.color}`}>
-                    {scoreGrade?.label}
-                  </span>
+                <div className="flex items-center justify-between">
+                  <div className={`inline-flex items-center gap-1 px-2 py-1 rounded ${scoreGrade?.bgColor}`}>
+                    <span className={`text-xs font-medium ${scoreGrade?.color}`}>
+                      {scoreGrade?.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Clock className="h-3 w-3" />
+                    <span>
+                      {evaluation.durationSeconds >= 60
+                        ? `${Math.floor(evaluation.durationSeconds / 60)}м ${Math.round(evaluation.durationSeconds % 60)}с`
+                        : `${evaluation.durationSeconds.toFixed(1)}с`}
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -447,7 +458,7 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
                     className="flex items-center gap-2 text-sm font-medium"
                   >
                     <BarChart3 className="h-4 w-4" />
-                    Test Questions & Answers ({evaluation.testQuestions.length})
+                    Тестовые вопросы и ответы ({evaluation.testQuestions.length})
                     {showResults ? (
                       <ChevronUp className="h-4 w-4" />
                     ) : (
@@ -476,7 +487,7 @@ export function EvaluationModal({ isOpen, onClose, documentId, documentName }: E
 
         <div className="p-4 border-t border-border">
           <button onClick={onClose} className="btn btn-secondary w-full">
-            Close
+            Закрыть
           </button>
         </div>
       </div>

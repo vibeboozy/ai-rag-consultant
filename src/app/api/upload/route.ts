@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           data: null,
-          error: { code: 'FILE_TOO_LARGE', message: 'File exceeds 50MB limit' },
+          error: { code: 'FILE_TOO_LARGE', message: 'Файл превышает лимит в 50 МБ' },
         },
         { status: 413 }
       );
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           data: null,
-          error: { code: 'INVALID_TYPE', message: 'Only PDF, DOC, DOCX, TXT, and MD files are allowed' },
+          error: { code: 'INVALID_TYPE', message: 'Разрешены только PDF, DOC, DOCX, TXT и MD файлы' },
         },
         { status: 400 }
       );
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           data: null,
-          error: { code: 'VALIDATION_ERROR', message: 'Invalid upload data' },
+          error: { code: 'VALIDATION_ERROR', message: 'Неверные данные загрузки' },
         },
         { status: 400 }
       );
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         data: null,
-        error: { code: 'UPLOAD_FAILED', message: 'Failed to process upload' },
+        error: { code: 'UPLOAD_FAILED', message: 'Не удалось обработать загрузку' },
       },
       { status: 500 }
     );

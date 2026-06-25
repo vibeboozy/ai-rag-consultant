@@ -15,7 +15,8 @@ import { ChatInterface } from '@/components/chat-interface';
 import { ProcessingStatus } from '@/components/processing-status';
 import { EvaluationModal } from '@/components/evaluation-modal';
 import { useDocumentStore } from '@/stores/document-store';
-import { FileText, MessageSquare, CheckCircle, Loader2, XCircle, Clock, Layers, Brain, BarChart3, AlertTriangle, X } from 'lucide-react';
+import type { DocumentListItem } from '@/types/api';
+import { FileText, MessageSquare, CheckCircle, Loader2, XCircle, Clock, Layers, Brain, BarChart3, AlertTriangle, X, Trash2 } from 'lucide-react';
 
 function getStatusIcon(status: string) {
   switch (status) {
@@ -36,19 +37,19 @@ function getStatusIcon(status: string) {
 
 function getStatusLabel(status: string): string {
   const labels: Record<string, string> = {
-    pending: 'Queued',
-    parsing: 'Parsing',
-    chunking: 'Chunking',
-    embedding: 'Embedding',
-    indexing: 'Indexing',
-    completed: 'Ready',
-    failed: 'Failed',
+    pending: 'В очереди',
+    parsing: 'Парсинг',
+    chunking: 'Разделение',
+    embedding: 'Эмбеддинг',
+    indexing: 'Индексация',
+    completed: 'Готово',
+    failed: 'Ошибка',
   };
   return labels[status] || status;
 }
 
 export default function HomePage() {
-  const { documents } = useDocumentStore();
+  const { documents, setDocuments, removeDocument } = useDocumentStore();
   const [evalModalOpen, setEvalModalOpen] = useState(false);
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [selectedDocName, setSelectedDocName] = useState('');
@@ -84,6 +85,32 @@ export default function HomePage() {
     }
   }, [documents]);
 
+  useEffect(() => {
+    const loadDocuments = async () => {
+      try {
+        const response = await fetch('/api/documents');
+        const data = await response.json();
+        if (data.data) {
+          setDocuments(data.data.map((doc: DocumentListItem) => ({
+            id: doc.id,
+            filename: doc.filename,
+            status: doc.status.toLowerCase(),
+            progress: doc.status.toLowerCase() === 'completed' ? 100 : 0,
+            error: doc.error,
+            pageCount: doc.pageCount,
+            chunkingStrategy: doc.chunkingStrategy || 'FIXED_SIZE',
+            chunkSize: doc.chunkSize,
+            chunkOverlap: doc.chunkOverlap,
+            createdAt: new Date(doc.createdAt),
+          })));
+        }
+      } catch (err) {
+        console.error('Failed to load documents:', err);
+      }
+    };
+    loadDocuments();
+  }, [setDocuments]);
+
   const openEvalModal = (docId: string, docName: string) => {
     setSelectedDocId(docId);
     setSelectedDocName(docName);
@@ -95,6 +122,22 @@ export default function HomePage() {
     setErrorDocName(docName);
     setErrorDocError(error);
     setErrorModalOpen(true);
+  };
+
+  const handleDeleteDocument = async (docId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm('Удалить документ? Это действие нельзя отменить.')) return;
+    try {
+      const response = await fetch(`/api/documents?id=${docId}`, { method: 'DELETE' });
+      const data = await response.json();
+      if (data.error) {
+        alert(`Ошибка удаления: ${data.error.message}`);
+      } else {
+        removeDocument(docId);
+      }
+    } catch (err) {
+      alert('Не удалось удалить документ');
+    }
   };
 
   const completedCount = documents.filter((d) => d.status === 'completed').length;
@@ -111,11 +154,11 @@ export default function HomePage() {
               <FileText className="h-5 w-5 text-primary-foreground" />
             </div>
             <h1 className="text-3xl font-bold tracking-tight">
-              <span className="gradient-text">AI RAG Consultant</span>
+              <span className="gradient-text">AI RAG Консультант</span>
             </h1>
           </div>
           <p className="text-muted-foreground ml-13">
-            Upload PDF documents and chat with AI to get instant answers
+            Загрузите PDF-документы и общайтесь с ИИ для получения мгновенных ответов
           </p>
         </header>
 
@@ -125,7 +168,7 @@ export default function HomePage() {
               <div className="card-header flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <FileText className="h-4 w-4 text-primary" />
-                  <h2 className="font-semibold">Documents</h2>
+                  <h2 className="font-semibold">Документы</h2>
                 </div>
                 <div className="flex items-center gap-2">
                   {processingCount > 0 && (
@@ -148,7 +191,7 @@ export default function HomePage() {
                 {documents.length > 0 && (
                   <div className="space-y-2 pt-4 border-t border-border">
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                      Uploaded Documents
+                      Загруженные документы
                     </p>
                     <div className="space-y-2 max-h-48 overflow-y-auto">
                       {documents.map((doc) => (
@@ -171,16 +214,16 @@ export default function HomePage() {
                                   <>
                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">
                                       <Layers className="h-3 w-3" />
-                                      Fixed
+                                      Фикс.
                                     </span>
                                     <span className="text-[10px] text-muted-foreground">
-                                      {doc.chunkSize}/{doc.chunkOverlap}
+                                      {doc.chunkSize ?? '-'}/{doc.chunkOverlap ?? '-'}
                                     </span>
                                   </>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">
                                     <Brain className="h-3 w-3" />
-                                    AI Semantic
+                                    ИИ Семантич.
                                   </span>
                                 )}
                                 {evaluations[doc.id] && (
@@ -212,7 +255,7 @@ export default function HomePage() {
                                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground text-[10px] font-medium hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
                                   >
                                     <BarChart3 className="h-3 w-3" />
-                                    Eval
+                                    Оценка
                                   </button>
                                 )}
                               </div>
@@ -227,11 +270,20 @@ export default function HomePage() {
                                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-destructive/10 text-destructive text-[10px] font-medium hover:bg-destructive/20 transition-colors cursor-pointer"
                                 >
                                   <AlertTriangle className="h-3 w-3" />
-                                  Error
+                                  Ошибка
                                 </button>
                               </div>
                             )}
                           </div>
+                          {(doc.status === 'completed' || doc.status === 'failed') && (
+                            <button
+                              onClick={(e) => handleDeleteDocument(doc.id, e)}
+                              className="flex-shrink-0 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                              title="Удалить документ"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -249,7 +301,7 @@ export default function HomePage() {
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center">
                   <MessageSquare className="h-4 w-4 text-primary" />
                 </div>
-                <h2 className="font-semibold">Chat</h2>
+                <h2 className="font-semibold">Чат</h2>
               </div>
               <div className="card-content p-0 flex-1 min-h-0 overflow-hidden">
                 <ChatInterface documents={documents} evaluations={evaluations} />
@@ -293,7 +345,7 @@ export default function HomePage() {
                   <AlertTriangle className="h-5 w-5 text-destructive" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold">Processing Error</h2>
+                  <h2 className="text-lg font-semibold">Ошибка обработки</h2>
                   <p className="text-xs text-muted-foreground truncate max-w-[200px]">{errorDocName}</p>
                 </div>
               </div>
@@ -306,13 +358,13 @@ export default function HomePage() {
             </div>
             <div className="p-4">
               <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
-                <p className="text-sm text-destructive font-medium mb-1">Error Details</p>
+                <p className="text-sm text-destructive font-medium mb-1">Детали ошибки</p>
                 <p className="text-xs text-destructive/80 whitespace-pre-wrap">{errorDocError}</p>
               </div>
             </div>
             <div className="p-4 border-t border-border">
               <button onClick={() => setErrorModalOpen(false)} className="btn btn-secondary w-full">
-                Close
+                Закрыть
               </button>
             </div>
           </div>

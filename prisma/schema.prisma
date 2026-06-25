@@ -84,6 +84,7 @@ model EvaluationResult {
   faithfulness      Float            @default(0)
   testQuestions     Json             @default("[]")
   error             String?
+  durationSeconds   Float            @default(0)
   createdAt         DateTime         @default(now())
   completedAt       DateTime?
   document          Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)

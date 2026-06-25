@@ -120,7 +120,7 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
       useChatStore.setState((state) => ({
         messages: state.messages.map((msg) =>
           msg.id === assistantMessageId
-            ? { ...msg, content: 'Sorry, I encountered an error processing your request.', isStreaming: false }
+            ? { ...msg, content: 'Извините, при обработке вашего запроса произошла ошибка.', isStreaming: false }
             : msg
         ),
         isStreaming: false,
@@ -142,10 +142,10 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
               onChange={(e) => setActiveDocumentId(e.target.value || null)}
               className="input py-1.5 px-3 text-sm h-auto min-w-[200px]"
             >
-              <option value="">All documents</option>
+              <option value="">Все документы</option>
               {completedDocs.map((doc) => (
                 <option key={doc.id} value={doc.id}>
-                  {doc.filename}{doc.chunkingStrategy === 'FIXED_SIZE' ? ` [Fixed ${doc.chunkSize}/${doc.chunkOverlap}]` : ' [AI Semantic]'}{evaluations[doc.id] ? ` (${(evaluations[doc.id].score * 100).toFixed(0)}%)` : ''}
+                  {doc.filename}{doc.chunkingStrategy === 'FIXED_SIZE' && doc.chunkSize != null && doc.chunkOverlap != null ? ` [Фикс. ${doc.chunkSize}/${doc.chunkOverlap}]` : doc.chunkingStrategy === 'FIXED_SIZE' ? ' [Фикс. /]' : ' [ИИ Семантич.]'}{evaluations[doc.id] ? ` (${(evaluations[doc.id].score * 100).toFixed(0)}%)` : ''}
                 </option>
               ))}
             </select>
@@ -154,7 +154,7 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
         {messages.length > 0 && (
           <button onClick={handleClear} className="btn btn-ghost text-sm h-8 px-2">
             <Trash2 className="h-4 w-4" />
-            Clear
+            Очистить
           </button>
         )}
       </div>
@@ -164,24 +164,23 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
           <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mb-6">
             <Bot className="h-10 w-10 opacity-50" />
           </div>
-          <p className="text-lg font-medium mb-2 text-foreground/70">No documents yet</p>
+          <p className="text-lg font-medium mb-2 text-foreground/70">Пока нет документов</p>
           <p className="text-sm text-center max-w-xs">
-            Upload and process PDF documents to start chatting with AI
+            Загрузите и обработайте PDF-документы, чтобы начать общение с ИИ
+          </p>
+        </div>
+      ) : messages.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground p-8 min-h-0">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 flex items-center justify-center mb-6">
+            <Bot className="h-10 w-10 text-primary" />
+          </div>
+          <p className="text-lg font-medium mb-2 text-foreground/70">Готов помочь</p>
+          <p className="text-sm text-center max-w-xs">
+            Спросите меня о ваших документах
           </p>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
-          {messages.length === 0 && (
-            <div className="text-center py-8">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 mx-auto mb-4 flex items-center justify-center animate-bounce-subtle">
-                <Bot className="h-8 w-8 text-primary" />
-              </div>
-              <p className="text-foreground/70 font-medium mb-1">Ready to help</p>
-              <p className="text-sm text-muted-foreground">
-                Ask me anything about your documents
-              </p>
-            </div>
-          )}
           {messages.map((message, index) => (
             <div
               key={message.id}
@@ -218,7 +217,7 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
                   <div className="mt-2 pt-2 border-t border-border/50">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <FileText className="h-3 w-3" />
-                      <span>{message.documentIds.length} document(s) searched</span>
+                      <span>проверено документ(ов): {message.documentIds.length}</span>
                     </div>
                   </div>
                 )}
@@ -235,7 +234,7 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your documents..."
+            placeholder="Спросите о ваших документах..."
             className="flex-1 input"
             disabled={isStreaming || completedDocs.length === 0}
           />
@@ -253,7 +252,7 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
         </div>
         {completedDocs.length === 0 && (
           <p className="text-xs text-muted-foreground mt-2 text-center">
-            Upload documents to start chatting
+            Загрузите документы, чтобы начать общение
           </p>
         )}
       </form>

@@ -52,12 +52,12 @@ export function UploadZone() {
     const droppedFile = e.dataTransfer.files[0];
     if (ALLOWED_TYPES.includes(droppedFile?.type || '')) {
       if (droppedFile.size > 50 * 1024 * 1024) {
-        setUploadError('File exceeds 50MB limit');
+        setUploadError('Файл превышает лимит в 50 МБ');
         return;
       }
       setFile(droppedFile);
     } else {
-      setUploadError('Only PDF, DOC, DOCX, TXT, and MD files are allowed');
+      setUploadError('Разрешены только PDF, DOC, DOCX, TXT и MD файлы');
     }
   }, [ALLOWED_TYPES]);
 
@@ -69,12 +69,12 @@ export function UploadZone() {
     }
     if (ALLOWED_TYPES.includes(selectedFile.type)) {
       if (selectedFile.size > 50 * 1024 * 1024) {
-        setUploadError('File exceeds 50MB limit');
+        setUploadError('Файл превышает лимит в 50 МБ');
         return;
       }
       setFile(selectedFile);
     } else {
-      setUploadError('Only PDF, DOC, DOCX, TXT, and MD files are allowed');
+      setUploadError('Разрешены только PDF, DOC, DOCX, TXT и MD файлы');
     }
   }, [ALLOWED_TYPES]);
 
@@ -82,11 +82,11 @@ export function UploadZone() {
     if (!file) return;
 
     if (chunkingStrategy === 'FIXED_SIZE' && (chunkSize < 100 || chunkSize > 10000)) {
-      setUploadError('Chunk size must be between 100 and 10000 characters');
+      setUploadError('Размер чанка должен быть от 100 до 10000 символов');
       return;
     }
     if (chunkingStrategy === 'FIXED_SIZE' && (chunkOverlap < 0 || chunkOverlap > 1000)) {
-      setUploadError('Overlap must be between 0 and 1000 characters');
+      setUploadError('Перекрытие должно быть от 0 до 1000 символов');
       return;
     }
 
@@ -175,7 +175,7 @@ export function UploadZone() {
       }, 1000);
     } catch (error) {
       console.error('Upload failed:', error);
-      setUploadError('Upload failed. Please try again.');
+      setUploadError('Загрузка не удалась. Пожалуйста, попробуйте снова.');
     } finally {
       setIsUploading(false);
     }
@@ -232,7 +232,7 @@ export function UploadZone() {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground text-center">
-                  Uploading... {uploadProgress}%
+                  Загрузка... {uploadProgress}%
                 </p>
               </div>
             )}
@@ -240,7 +240,7 @@ export function UploadZone() {
             {uploadProgress === 100 && (
               <div className="flex items-center justify-center gap-2 text-success animate-fade-in">
                 <CheckCircle className="h-4 w-4" />
-                <p className="text-sm font-medium">Processing started</p>
+                <p className="text-sm font-medium">Обработка началась</p>
               </div>
             )}
 
@@ -248,12 +248,12 @@ export function UploadZone() {
               <div className="border-t border-border pt-4 mt-4 animate-fade-in">
                 <div className="flex items-center gap-2 mb-3">
                   <Settings2 className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">Chunking Settings</span>
+                  <span className="text-sm font-medium">Настройки разбиения</span>
                 </div>
 
                 <div className="space-y-3">
                   <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Strategy</label>
+                    <label className="text-xs text-muted-foreground mb-1 block">Стратегия</label>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -265,7 +265,7 @@ export function UploadZone() {
                         }`}
                       >
                         <Layers className="h-4 w-4" />
-                        Fixed Size
+                        Фикс. размер
                       </button>
                       <button
                         type="button"
@@ -277,7 +277,7 @@ export function UploadZone() {
                         }`}
                       >
                         <Brain className="h-4 w-4" />
-                        AI Semantic
+                        ИИ Семантич.
                       </button>
                     </div>
                   </div>
@@ -285,7 +285,7 @@ export function UploadZone() {
                   {chunkingStrategy === 'FIXED_SIZE' && (
                     <>
                       <div>
-                        <label className="text-xs text-muted-foreground mb-1 block">Chunk Size (characters)</label>
+                        <label className="text-xs text-muted-foreground mb-1 block">Размер чанка (символов)</label>
                         <input
                           type="number"
                           value={chunkSize}
@@ -293,14 +293,14 @@ export function UploadZone() {
                           className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
                         />
                         {chunkSize < 100 && (
-                          <p className="text-xs text-destructive mt-1">Minimum chunk size is 100 characters</p>
+                          <p className="text-xs text-destructive mt-1">Минимальный размер чанка 100 символов</p>
                         )}
                         {chunkSize > 10000 && (
-                          <p className="text-xs text-destructive mt-1">Maximum chunk size is 10000 characters</p>
+                          <p className="text-xs text-destructive mt-1">Максимальный размер чанка 10000 символов</p>
                         )}
                       </div>
                       <div>
-                        <label className="text-xs text-muted-foreground mb-1 block">Overlap (characters)</label>
+                        <label className="text-xs text-muted-foreground mb-1 block">Перекрытие (символов)</label>
                         <input
                           type="number"
                           value={chunkOverlap}
@@ -308,10 +308,10 @@ export function UploadZone() {
                           className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm"
                         />
                         {chunkOverlap < 0 && (
-                          <p className="text-xs text-destructive mt-1">Overlap cannot be negative</p>
+                          <p className="text-xs text-destructive mt-1">Перекрытие не может быть отрицательным</p>
                         )}
                         {chunkOverlap > 1000 && (
-                          <p className="text-xs text-destructive mt-1">Maximum overlap is 1000 characters</p>
+                          <p className="text-xs text-destructive mt-1">Максимальное перекрытие 1000 символов</p>
                         )}
                       </div>
                     </>
@@ -319,7 +319,7 @@ export function UploadZone() {
 
                   {chunkingStrategy === 'SEMANTIC' && (
                     <div className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-3">
-                      <p>AI will analyze your document and split it at logical boundaries (paragraphs, sections, headers) for better context understanding.</p>
+                      <p>ИИ проанализирует ваш документ и разделит его на логические части (абзацы, разделы, заголовки) для лучшего понимания контекста.</p>
                     </div>
                   )}
                 </div>
@@ -335,12 +335,12 @@ export function UploadZone() {
                 {isUploading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Uploading...
+                    Загрузка...
                   </>
                 ) : (
                   <>
                     <Upload className="h-4 w-4" />
-                    Upload
+                    Загрузить
                   </>
                 )}
               </button>
@@ -373,9 +373,9 @@ export function UploadZone() {
               <Upload className={`h-7 w-7 transition-colors ${isDragging ? 'text-primary' : 'text-muted-foreground'}`} />
             </div>
 
-            <p className="font-medium mb-1">Drop document here or click to upload</p>
+            <p className="font-medium mb-1">Перетащите документ сюда или нажмите для загрузки</p>
             <p className="text-sm text-muted-foreground mb-4">
-              Supported: PDF, DOC, DOCX, TXT, MD (max 50MB)
+              Поддерживается: PDF, DOC, DOCX, TXT, MD (макс. 50 МБ)
             </p>
 
             {uploadError && (
@@ -397,7 +397,7 @@ export function UploadZone() {
               className="btn btn-primary cursor-pointer"
             >
               <Sparkles className="h-4 w-4" />
-              Select File
+              Выбрать файл
             </label>
           </div>
         )}

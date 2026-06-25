@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             data: null,
-            error: { code: 'DOCUMENT_NOT_FOUND', message: 'Document not found' },
+            error: { code: 'DOCUMENT_NOT_FOUND', message: 'Документ не найден' },
           },
           { status: 404 }
         );
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             data: null,
-            error: { code: 'DOCUMENT_NOT_READY', message: 'Document is not ready for chat' },
+            error: { code: 'DOCUMENT_NOT_READY', message: 'Документ ещё не готов для чата' },
           },
           { status: 400 }
         );
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
           controller.close();
         } catch (error) {
           console.error(`${LOG_PREFIX} Stream error:`, error);
-          controller.enqueue(encoder.encode(`Error: Failed to generate response`));
+          controller.enqueue(encoder.encode(`Ошибка: Не удалось сгенерировать ответ`));
           controller.close();
         }
       },
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           data: null,
-          error: { code: 'VALIDATION_ERROR', message: 'Invalid chat data' },
+          error: { code: 'VALIDATION_ERROR', message: 'Неверные данные чата' },
         },
         { status: 400 }
       );
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         data: null,
-        error: { code: 'CHAT_FAILED', message: 'Failed to process chat message' },
+        error: { code: 'CHAT_FAILED', message: 'Не удалось обработать сообщение' },
       },
       { status: 500 }
     );

@@ -22,6 +22,7 @@ export interface EvaluationResult {
   metrics: EvaluationMetrics;
   testQuestions: TestQuestion[];
   error?: string;
+  durationSeconds: number;
   createdAt: Date;
   completedAt?: Date;
 }

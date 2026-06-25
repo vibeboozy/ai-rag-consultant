@@ -18,12 +18,12 @@ interface ProcessingStatusProps {
 }
 
 const statusSteps: { key: DocumentStatus; label: string; description: string }[] = [
-  { key: 'pending', label: 'Queued', description: 'Waiting in queue' },
-  { key: 'parsing', label: 'Parsing', description: 'Extracting text' },
-  { key: 'chunking', label: 'Chunking', description: 'Splitting content' },
-  { key: 'embedding', label: 'Embedding', description: 'Creating vectors' },
-  { key: 'indexing', label: 'Indexing', description: 'Building search index' },
-  { key: 'completed', label: 'Ready', description: 'Available for chat' },
+  { key: 'pending', label: 'В очереди', description: 'Ожидание в очереди' },
+  { key: 'parsing', label: 'Парсинг', description: 'Извлечение текста' },
+  { key: 'chunking', label: 'Разделение', description: 'Разбиение контента' },
+  { key: 'embedding', label: 'Эмбеддинг', description: 'Создание векторов' },
+  { key: 'indexing', label: 'Индексация', description: 'Построение поискового индекса' },
+  { key: 'completed', label: 'Готово', description: 'Доступно для чата' },
 ];
 
 function getStepStatus(current: DocumentStatus | null, step: DocumentStatus): 'completed' | 'active' | 'pending' {
@@ -70,7 +70,7 @@ export function ProcessingStatus({ documents }: ProcessingStatusProps) {
         <div className="card-header">
           <div className="flex items-center gap-2">
             <XCircle className="h-4 w-4 text-destructive" />
-            <h3 className="font-semibold">Processing Failed</h3>
+            <h3 className="font-semibold">Ошибка обработки</h3>
           </div>
         </div>
         <div className="card-content">
@@ -82,7 +82,7 @@ export function ProcessingStatus({ documents }: ProcessingStatusProps) {
               <div>
                 <p className="font-medium text-destructive w-[300px] overflow-hidden text-ellipsis">{failedDoc.filename}</p>
                 <p className="text-sm text-muted-foreground">
-                  {failedDoc.error || 'Document processing failed. Please try again.'}
+                  {failedDoc.error || 'Ошибка обработки документа. Пожалуйста, попробуйте снова.'}
                 </p>
               </div>
             </div>
@@ -98,7 +98,7 @@ export function ProcessingStatus({ documents }: ProcessingStatusProps) {
         <div className="card-header">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-muted-foreground" />
-            <h3 className="font-semibold">Processing</h3>
+            <h3 className="font-semibold">Обработка</h3>
           </div>
         </div>
         <div className="card-content">
@@ -106,9 +106,9 @@ export function ProcessingStatus({ documents }: ProcessingStatusProps) {
             <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mb-4">
               <Circle className="h-5 w-5 text-muted-foreground" />
             </div>
-            <p className="text-sm text-muted-foreground">No documents processing</p>
+            <p className="text-sm text-muted-foreground">Нет обрабатываемых документов</p>
             <p className="text-xs text-muted-foreground/70 mt-1">
-              Upload a document to get started
+              Загрузите документ, чтобы начать
             </p>
           </div>
         </div>
@@ -126,7 +126,7 @@ export function ProcessingStatus({ documents }: ProcessingStatusProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold">Processing</h3>
+            <h3 className="font-semibold">Обработка</h3>
           </div>
           <span className="badge badge-primary">{progress}%</span>
         </div>

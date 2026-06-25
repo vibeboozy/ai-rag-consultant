@@ -35,6 +35,19 @@ export interface DocumentResponse {
   createdAt: string;
 }
 
+export interface DocumentListItem {
+  id: string;
+  filename: string;
+  status: string;
+  error?: string;
+  pageCount?: number;
+  chunkingStrategy: string;
+  chunkSize?: number;
+  chunkOverlap?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface StatusResponse {
   id: string;
   status: string;

@@ -9,30 +9,31 @@
  */
 
 import { prisma } from '@/lib/prisma';
-import { embedText, embedBatch } from './embedding';
+import { Prisma } from '@prisma/client';
+import { embedText } from './embedding';
 import { searchChunks, getAllChunks, VectorChunk } from './vector';
 import { chat } from './llm';
 import type { EvaluationMetrics, TestQuestion, EvaluationStatus } from '@/types/evaluation';
 
 const LOG_PREFIX = '[RAGAS_EVAL]';
 
-const EVALUATION_PROMPT = `You are an expert RAG system evaluator. Evaluate the following RAG response against the ground truth and context.
+const EVALUATION_PROMPT = `Ты — эксперт-оценщик RAG системы. Оцени следующий ответ RAG по сравнению с эталонным ответом и контекстом.
 
-Question: {question}
-Ground Truth Answer: {ground_truth}
-Retrieved Context: {context}
-Generated Answer: {generated_answer}
+Вопрос: {question}
+Эталонный ответ: {ground_truth}
+Извлечённый контекст: {context}
+Сгенерированный ответ: {generated_answer}
 
-Evaluate the following metrics on a scale of 0 to 1:
+Оцени следующие метрики по шкале от 0 до 1:
 
-1. Answer Correctness (0-1): How accurately does the generated answer match the ground truth?
-2. Answer Similarity (0-1): How semantically similar is the generated answer to the ground truth?
-3. Answer Relevancy (0-1): How relevant is the generated answer to the question?
-4. Context Precision (0-1): How precise and relevant are the retrieved contexts?
-5. Context Recall (0-1): How well do the retrieved contexts cover the information needed to answer?
-6. Faithfulness (0-1): How faithful is the generated answer to the retrieved contexts (no hallucinations)?
+1. Правильность ответа (0-1): Насколько точно сгенерированный ответ соответствует эталонному?
+2. Семантическое сходство (0-1): Насколько семантически схож сгенерированный ответ с эталонным?
+3. Релевантность ответа (0-1): Насколько ответ релевантен вопросу?
+4. Точность контекста (0-1): Насколько точны и релевантны извлечённые контексты?
+5. Полнота контекста (0-1): Насколько хорошо извлечённые контексты покрывают информацию, необходимую для ответа?
+6. Верность контексту (0-1): Насколько сгенерированный ответ верен извлечённым контекстам (без галлюцинаций)?
 
-Provide your evaluation in the following JSON format ONLY (no other text):
+Предоставь оценку в следующем JSON формате ТОЛЬКО (без другого текста):
 {{
   "answer_correctness": 0.0-1.0,
   "answer_similarity": 0.0-1.0,
@@ -40,20 +41,21 @@ Provide your evaluation in the following JSON format ONLY (no other text):
   "context_precision": 0.0-1.0,
   "context_recall": 0.0-1.0,
   "faithfulness": 0.0-1.0,
-  "reasoning": "brief explanation of each score"
+  "reasoning": "краткое объяснение каждой оценки"
 }}`;
 
-const QUESTION_GENERATION_PROMPT = `Based on the following document content, generate {count} concise test questions that can be answered from this document.
+const QUESTION_GENERATION_PROMPT = `На основе следующего содержимого документа сгенерируй {count} кратких тестовых вопросов, на которые можно ответить из этого документа.
 
-Requirements:
-- Questions should be specific and answerable from the document
-- Include different types: factual, conceptual, and procedural
-- Focus on important information that a RAG system should retrieve accurately
+Требования:
+- Вопросы должны быть конкретными и иметь ответ в документе
+- Включай разные типы: фактические, концептуальные и процедурные
+- Сосредоточься на важной информации, которую RAG система должна точно извлекать
+- Генерируй вопросы и ответы НА РУССКОМ ЯЗЫКЕ
 
-Document content:
+Содержимое документа:
 {content}
 
-Provide questions in JSON format:
+Предоставь вопросы в JSON формате:
 {{
   "questions": [
     {{ "question": "...", "answer": "..." }},
@@ -76,7 +78,7 @@ export async function generateTestQuestions(
     const chunks = await getAllChunks(documentId);
 
     if (chunks.length === 0) {
-      throw new Error('No chunks found for document');
+      throw new Error('Для документа не найдены чанки');
     }
 
     const content = chunks.map((c) => c.content).join('\n\n');
@@ -97,7 +99,7 @@ export async function generateTestQuestions(
       if (jsonMatch) {
         parsed = JSON.parse(jsonMatch[0]);
       } else {
-        throw new Error('No JSON found in response');
+        throw new Error('В ответе не найден JSON');
       }
     } catch {
       console.warn(`${LOG_PREFIX} Failed to parse generated questions, using defaults`);
@@ -133,7 +135,7 @@ function createDefaultQuestions(chunks: VectorChunk[], count: number): TestQuest
     if (sentences.length > 0) {
       const sentence = sentences[0].trim();
       questions.push({
-        question: `What is described in this section: "${sentence.slice(0, 50)}..."?`,
+        question: `Что описывается в этом разделе: "${sentence.slice(0, 50)}..."?`,
         answer: sentence,
         context: [chunk.content],
         retrieved_contexts: [],
@@ -156,10 +158,11 @@ async function runRAGPipeline(
 
   const context = retrievedChunks.map((c) => c.content).join('\n\n');
 
-  const systemPrompt = `You are a helpful AI assistant answering questions about uploaded documents.
-Only answer based on the provided context. If not enough information, say so.
+  const systemPrompt = `Ты — полезный ИИ-ассистент, отвечающий на вопросы о загруженных документах.
+Отвечай только на основе предоставленного контекста. Если информации недостаточно, так и скажи.
+Отвечай НА РУССКОМ ЯЗЫКЕ.
 
-Context:
+Контекст:
 ${context}`;
 
   const answer = await chat({
@@ -253,6 +256,7 @@ export interface EvaluationResult {
   score: number;
   metrics: EvaluationMetrics;
   testQuestions: TestQuestion[];
+  durationSeconds: number;
 }
 
 export async function runEvaluation(
@@ -321,7 +325,7 @@ export async function runEvaluation(
       await prisma.evaluationResult.update({
         where: { documentId },
         data: {
-          testQuestions: updatedQuestions as any,
+          testQuestions: updatedQuestions as unknown as Prisma.InputJsonValue,
           answerCorrectness: avgMetrics.answer_correctness,
           answerSimilarity: avgMetrics.answer_similarity,
           answerRelevancy: avgMetrics.answer_relevancy,
@@ -335,6 +339,8 @@ export async function runEvaluation(
 
     const finalMetrics = averageMetrics(allMetrics);
     const score = calculateOverallScore(finalMetrics);
+    const duration = Date.now() - startTime;
+    const durationSeconds = duration / 1000;
 
     await prisma.evaluationResult.update({
       where: { documentId },
@@ -347,8 +353,9 @@ export async function runEvaluation(
         contextPrecision: finalMetrics.context_precision,
         contextRecall: finalMetrics.context_recall,
         faithfulness: finalMetrics.faithfulness,
-        testQuestions: updatedQuestions as any,
+        testQuestions: updatedQuestions as unknown as Prisma.InputJsonValue,
         completedAt: new Date(),
+        durationSeconds,
       },
     });
 
@@ -356,7 +363,6 @@ export async function runEvaluation(
       where: { documentId },
     });
 
-    const duration = Date.now() - startTime;
     console.log(`${LOG_PREFIX} Evaluation completed in ${duration}ms, score: ${score.toFixed(3)}`);
 
     return {
@@ -366,6 +372,7 @@ export async function runEvaluation(
       score: evaluation!.score,
       metrics: finalMetrics,
       testQuestions: updatedQuestions,
+      durationSeconds,
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

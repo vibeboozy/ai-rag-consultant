@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           data: null,
-          error: { code: 'NOT_FOUND', message: 'Document not found' },
+          error: { code: 'NOT_FOUND', message: 'Документ не найден' },
         },
         { status: 404 }
       );
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
           data: null,
           error: {
             code: 'INVALID_STATE',
-            message: 'Only completed documents can be evaluated',
+            message: 'Можно оценивать только готовые документы',
           },
         },
         { status: 400 }
@@ -79,9 +79,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       data: {
-        message: 'Evaluation started',
+        message: 'Оценка запущена',
         documentId,
-        estimatedTime: `${questionCount * 10}-${questionCount * 15} seconds`,
+        estimatedTime: `${questionCount * 10}-${questionCount * 15} секунд`,
       },
       error: null,
     });
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         data: null,
-        error: { code: 'EVAL_FAILED', message: 'Failed to start evaluation' },
+        error: { code: 'EVAL_FAILED', message: 'Не удалось запустить оценку' },
       },
       { status: 500 }
     );
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
           data: null,
           error: {
             code: 'VALIDATION_ERROR',
-            message: 'Valid documentId is required',
+            message: 'Требуется валидный documentId',
           },
         },
         { status: 400 }
@@ -124,7 +124,7 @@ export async function GET(request: NextRequest) {
     if (!evaluation) {
       return NextResponse.json({
         data: null,
-        error: { code: 'NOT_FOUND', message: 'Evaluation not found' },
+        error: { code: 'NOT_FOUND', message: 'Оценка не найдена' },
       });
     }
 
@@ -147,6 +147,7 @@ export async function GET(request: NextRequest) {
         generatedAnswer?: string;
       }>,
       error: evaluation.error,
+      durationSeconds: evaluation.durationSeconds,
       createdAt: evaluation.createdAt.toISOString(),
       completedAt: evaluation.completedAt?.toISOString() || null,
     };
@@ -163,7 +164,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         data: null,
-        error: { code: 'FETCH_FAILED', message: 'Failed to get evaluation' },
+        error: { code: 'FETCH_FAILED', message: 'Не удалось получить оценку' },
       },
       { status: 500 }
     );
