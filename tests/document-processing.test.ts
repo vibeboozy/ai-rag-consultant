@@ -21,11 +21,11 @@ vi.mock('../src/services/parser', () => ({
 
 vi.mock('../src/services/embedding', () => ({
   embedBatch: vi.fn().mockResolvedValue([
-    new Array(1536).fill(0.1),
-    new Array(1536).fill(0.2),
-    new Array(1536).fill(0.3),
+    new Array(2048).fill(0.1),
+    new Array(2048).fill(0.2),
+    new Array(2048).fill(0.3),
   ]),
-  getVectorSize: vi.fn().mockReturnValue(1536),
+  getVectorSize: vi.fn().mockReturnValue(2048),
 }));
 
 vi.mock('../src/services/vector', () => ({

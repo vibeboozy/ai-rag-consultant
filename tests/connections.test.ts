@@ -47,7 +47,7 @@ describe('Connection Tests', () => {
       if (!exists) {
         await client.createCollection(COLLECTION_NAME, {
           vectors: {
-            size: 1536,
+            size: 2048,
             distance: 'Cosine',
           },
         });
@@ -86,22 +86,50 @@ describe('Connection Tests', () => {
       expect(models.data).toBeInstanceOf(Array);
     });
 
-    it('should generate embeddings', async () => {
+    it('should generate embeddings with float encoding_format', async () => {
       const client = new OpenAI({
         baseURL: 'https://openrouter.ai/api/v1',
         apiKey: OPENAI_API_KEY,
       });
 
       const response = await client.embeddings.create({
-        model: 'text-embedding-ada-002',
+        model: 'llama-nemotron-embed-vl-1b-v2:free',
         input: 'Hello, this is a test embedding.',
+        encoding_format: 'float',
       });
 
       expect(response).toBeDefined();
       expect(response.data).toBeInstanceOf(Array);
       expect(response.data.length).toBeGreaterThan(0);
       expect(response.data[0].embedding).toBeInstanceOf(Array);
-      expect(response.data[0].embedding.length).toBe(1536);
+      expect(response.data[0].embedding.length).toBe(2048);
+      expect(typeof response.data[0].embedding[0]).toBe('number');
+    });
+
+    it('should generate batch embeddings with float encoding_format', async () => {
+      const client = new OpenAI({
+        baseURL: 'https://openrouter.ai/api/v1',
+        apiKey: OPENAI_API_KEY,
+      });
+
+      const response = await client.embeddings.create({
+        model: 'llama-nemotron-embed-vl-1b-v2:free',
+        input: [
+          'First test text for embedding.',
+          'Second test text for embedding.',
+          'Third test text for embedding.',
+        ],
+        encoding_format: 'float',
+      });
+
+      expect(response).toBeDefined();
+      expect(response.data).toBeInstanceOf(Array);
+      expect(response.data.length).toBe(3);
+      response.data.forEach((item) => {
+        expect(item.embedding).toBeInstanceOf(Array);
+        expect(item.embedding.length).toBe(2048);
+        expect(typeof item.embedding[0]).toBe('number');
+      });
     });
   });
 

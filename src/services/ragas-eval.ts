@@ -257,6 +257,7 @@ export interface EvaluationResult {
 
 export async function runEvaluation(
   documentId: string,
+  questionCount: number = 5,
   testQuestions?: TestQuestion[]
 ): Promise<EvaluationResult> {
   const startTime = Date.now();
@@ -289,7 +290,7 @@ export async function runEvaluation(
   }
 
   try {
-    const questions = testQuestions || await generateTestQuestions(documentId);
+    const questions = testQuestions || await generateTestQuestions(documentId, questionCount);
     console.log(`${LOG_PREFIX} Using ${questions.length} test questions`);
 
     const updatedQuestions: TestQuestion[] = [];

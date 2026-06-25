@@ -252,7 +252,7 @@ export default function HomePage() {
                 <h2 className="font-semibold">Chat</h2>
               </div>
               <div className="card-content p-0 flex-1 min-h-0 overflow-hidden">
-                <ChatInterface documents={documents} />
+                <ChatInterface documents={documents} evaluations={evaluations} />
               </div>
             </div>
           </section>

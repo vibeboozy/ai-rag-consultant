@@ -3,7 +3,7 @@
  * PURPOSE: Text embedding generation using OpenAI compatible API
  * Dependencies: openai, types
  * CRITICAL:
- *   - Use text-embedding-ada-002 model
+ *   - Use llama-nemotron-embed-vl-1b-v2:free model (1024 dimensions)
  *   - Cache embeddings when possible
  *   - DO: Truncate long texts to model limits
  *   - DONT: Embed empty or whitespace-only text
@@ -13,7 +13,8 @@ import OpenAI from 'openai';
 
 const LOG_PREFIX = '[EMBEDDING]';
 
-const EMBEDDING_MODEL = 'text-embedding-3-small';
+const EMBEDDING_MODEL = 'llama-nemotron-embed-vl-1b-v2:free';
+const VECTOR_SIZE = 2048;
 const MAX_TOKENS = 8192;
 
 let client: OpenAI | null = null;
@@ -62,7 +63,7 @@ export async function embedText(text: string): Promise<number[]> {
 
   if (!text || !text.trim()) {
     console.warn(`${LOG_PREFIX} Empty text provided, returning zero vector`);
-    return new Array(1536).fill(0);
+    return new Array(VECTOR_SIZE).fill(0);
   }
 
   try {
@@ -76,6 +77,7 @@ export async function embedText(text: string): Promise<number[]> {
     const response = await openai.embeddings.create({
       model: EMBEDDING_MODEL,
       input: truncatedText,
+      encoding_format: 'float',
     });
 
     const embedding = response.data[0]?.embedding;
@@ -102,7 +104,7 @@ export async function embedBatch(texts: string[]): Promise<number[][]> {
   console.log(`${LOG_PREFIX} Filtered to ${nonEmptyTexts.length} non-empty texts`);
 
   if (nonEmptyTexts.length === 0) {
-    return texts.map(() => new Array(1536).fill(0));
+    return texts.map(() => new Array(VECTOR_SIZE).fill(0));
   }
 
   try {
@@ -114,6 +116,7 @@ export async function embedBatch(texts: string[]): Promise<number[][]> {
       response = await openai.embeddings.create({
         model: EMBEDDING_MODEL,
         input: truncatedTexts,
+        encoding_format: 'float',
       });
     } catch (apiError) {
       console.error(`${LOG_PREFIX} OpenAI API call failed:`, apiError);
@@ -147,9 +150,9 @@ export async function embedBatch(texts: string[]): Promise<number[][]> {
 
     for (let i = 0; i < texts.length; i++) {
       if (texts[i] && texts[i].trim()) {
-        result.push(embeddings[embeddingIndex++] || new Array(1536).fill(0));
+        result.push(embeddings[embeddingIndex++] || new Array(VECTOR_SIZE).fill(0));
       } else {
-        result.push(new Array(1536).fill(0));
+        result.push(new Array(VECTOR_SIZE).fill(0));
       }
     }
 
@@ -168,5 +171,5 @@ export function getEmbeddingModel(): string {
 }
 
 export function getVectorSize(): number {
-  return 1536;
+  return VECTOR_SIZE;
 }

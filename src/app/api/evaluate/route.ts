@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
 
     console.log(`${LOG_PREFIX} Starting evaluation for document: ${documentId}`);
 
-    runEvaluation(documentId).catch((error) => {
+    runEvaluation(documentId, questionCount).catch((error) => {
       console.error(`${LOG_PREFIX} Evaluation error:`, error);
     });
 

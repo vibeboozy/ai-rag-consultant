@@ -11,15 +11,16 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Trash2, Loader2, FileText } from 'lucide-react';
+import { Send, Bot, User, Trash2, Loader2, FileText, Layers, Brain, BarChart3 } from 'lucide-react';
 import { useChatStore, type Message } from '@/stores/chat-store';
 import type { Document } from '@/stores/document-store';
 
 interface ChatInterfaceProps {
   documents: Document[];
+  evaluations?: Record<string, { score: number; status: string }>;
 }
 
-export function ChatInterface({ documents }: ChatInterfaceProps) {
+export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProps) {
   const [input, setInput] = useState('');
   const { messages, addMessage, setIsStreaming, isStreaming } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -139,12 +140,12 @@ export function ChatInterface({ documents }: ChatInterfaceProps) {
             <select
               value={activeDocumentId || ''}
               onChange={(e) => setActiveDocumentId(e.target.value || null)}
-              className="input py-1.5 px-3 text-sm h-auto"
+              className="input py-1.5 px-3 text-sm h-auto min-w-[200px]"
             >
               <option value="">All documents</option>
               {completedDocs.map((doc) => (
                 <option key={doc.id} value={doc.id}>
-                  {doc.filename}
+                  {doc.filename}{doc.chunkingStrategy === 'FIXED_SIZE' ? ` [Fixed ${doc.chunkSize}/${doc.chunkOverlap}]` : ' [AI Semantic]'}{evaluations[doc.id] ? ` (${(evaluations[doc.id].score * 100).toFixed(0)}%)` : ''}
                 </option>
               ))}
             </select>

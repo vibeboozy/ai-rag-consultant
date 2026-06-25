@@ -62,6 +62,24 @@ export async function ensureCollection(): Promise<void> {
       console.log(`${LOG_PREFIX} Collection created successfully`);
     } else {
       console.log(`${LOG_PREFIX} Collection already exists`);
+
+      const info = await qdrant.getCollection(COLLECTION_NAME);
+      const vectorsConfig = info.config.params?.vectors;
+      const existingSize = typeof vectorsConfig === 'object' && vectorsConfig !== null
+        ? (vectorsConfig as { size?: number }).size
+        : undefined;
+
+      if (existingSize && existingSize !== getVectorSize()) {
+        console.warn(`${LOG_PREFIX} Vector size mismatch: collection has ${existingSize}, expected ${getVectorSize()}. Recreating collection...`);
+        await qdrant.deleteCollection(COLLECTION_NAME);
+        await qdrant.createCollection(COLLECTION_NAME, {
+          vectors: {
+            size: getVectorSize(),
+            distance: 'Cosine',
+          },
+        });
+        console.log(`${LOG_PREFIX} Collection recreated with correct vector size`);
+      }
     }
 
     const duration = Date.now() - startTime;
@@ -87,6 +105,14 @@ export async function indexChunks(
   try {
     const qdrant = getClient();
     await ensureCollection();
+
+    const expectedSize = getVectorSize();
+    for (const chunk of chunks) {
+      const vector = chunk.metadata.vector as number[];
+      if (!vector || vector.length !== expectedSize) {
+        throw new Error(`${LOG_PREFIX} Vector dimension mismatch: expected ${expectedSize}, got ${vector?.length || 'undefined'}`);
+      }
+    }
 
     const points = chunks.map((chunk, index) => ({
       id: chunk.id,

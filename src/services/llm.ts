@@ -13,7 +13,7 @@
 import OpenAI from 'openai';
 
 const LOG_PREFIX = '[LLM]';
-const MODEL = 'google/gemini-2.5-flash-lite';
+const MODEL = 'google/gemma-4-26b-a4b-it:free';
 const MAX_TOKENS = 4096;
 const MAX_CONTEXT_CHARS = 100000;
 
