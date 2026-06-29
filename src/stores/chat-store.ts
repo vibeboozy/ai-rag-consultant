@@ -8,6 +8,7 @@
  */
 
 import { create } from 'zustand';
+import type { VectorChunk } from '@/services/vector';
 
 export interface Message {
   id: string;
@@ -16,6 +17,8 @@ export interface Message {
   timestamp: Date;
   documentIds?: string[];
   isStreaming?: boolean;
+  chunks?: VectorChunk[];
+  question?: string;
 }
 
 interface ChatState {

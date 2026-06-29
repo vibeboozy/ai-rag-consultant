@@ -11,9 +11,11 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Trash2, Loader2, FileText, Layers, Brain, BarChart3 } from 'lucide-react';
+import { Send, Bot, User, Trash2, Loader2, FileText, Layers } from 'lucide-react';
 import { useChatStore, type Message } from '@/stores/chat-store';
 import type { Document } from '@/stores/document-store';
+import { ChunksModal } from './chunks-modal';
+import type { VectorChunk } from '@/services/vector';
 
 interface ChatInterfaceProps {
   documents: Document[];
@@ -25,6 +27,9 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
   const { messages, addMessage, setIsStreaming, isStreaming } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
+  const [chunksModalOpen, setChunksModalOpen] = useState(false);
+  const [selectedChunks, setSelectedChunks] = useState<VectorChunk[]>([]);
+  const [selectedQuestion, setSelectedQuestion] = useState('');
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -90,27 +95,44 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
 
       const decoder = new TextDecoder();
       let fullContent = '';
+      let chunks: VectorChunk[] = [];
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
-        fullContent += chunk;
+        const lines = chunk.split('\n');
 
-        useChatStore.setState((state) => ({
-          messages: state.messages.map((msg) =>
-            msg.id === assistantMessageId
-              ? { ...msg, content: fullContent }
-              : msg
-          ),
-        }));
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6);
+          try {
+            const event = JSON.parse(data);
+            if (event.type === 'text') {
+              fullContent += event.content;
+              useChatStore.setState((state) => ({
+                messages: state.messages.map((msg) =>
+                  msg.id === assistantMessageId
+                    ? { ...msg, content: fullContent }
+                    : msg
+                ),
+              }));
+            } else if (event.type === 'chunks') {
+              chunks = event.chunks || [];
+            } else if (event.type === 'error') {
+              fullContent += event.message;
+            }
+          } catch {
+            // Ignore parse errors
+          }
+        }
       }
 
       useChatStore.setState((state) => ({
         messages: state.messages.map((msg) =>
           msg.id === assistantMessageId
-            ? { ...msg, content: fullContent, isStreaming: false }
+            ? { ...msg, content: fullContent, isStreaming: false, chunks, question: messageContent }
             : msg
         ),
         isStreaming: false,
@@ -221,6 +243,22 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
                     </div>
                   </div>
                 )}
+                {message.chunks && message.chunks.length > 0 && message.role === 'assistant' && !message.isStreaming && (
+                  <div className="mt-2 pt-2 border-t border-border/50">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedChunks(message.chunks || []);
+                        setSelectedQuestion(message.question || '');
+                        setChunksModalOpen(true);
+                      }}
+                      className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 transition-colors cursor-pointer"
+                    >
+                      <Layers className="h-3 w-3" />
+                      <span>показать чанки ({message.chunks.length})</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -256,6 +294,13 @@ export function ChatInterface({ documents, evaluations = {} }: ChatInterfaceProp
           </p>
         )}
       </form>
+
+      <ChunksModal
+        isOpen={chunksModalOpen}
+        onClose={() => setChunksModalOpen(false)}
+        chunks={selectedChunks}
+        question={selectedQuestion}
+      />
     </div>
   );
 }

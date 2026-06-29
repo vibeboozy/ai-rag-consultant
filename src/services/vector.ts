@@ -20,6 +20,7 @@ export interface VectorChunk {
   documentId: string;
   content: string;
   pageNumber?: number;
+  score?: number;
   metadata: Record<string, unknown>;
 }
 
@@ -176,6 +177,7 @@ export async function searchChunks(
         documentId: (result.payload as Record<string, unknown>).documentId as string,
         content: (result.payload as Record<string, unknown>).content as string,
         pageNumber: (result.payload as Record<string, unknown>).pageNumber as number | undefined,
+        score: result.score,
         metadata: {
           startIndex: (result.payload as Record<string, unknown>).startIndex as number,
           endIndex: (result.payload as Record<string, unknown>).endIndex as number,

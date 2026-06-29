@@ -17,7 +17,7 @@ User Query  → Embed    → Search Qdrant → Retrieve chunks → LLM → Respo
 | **API Routes** | `src/app/api/{upload,chat,documents,status}/route.ts` | REST endpoints |
 | **Services** | `src/services/{document,vector,embedding,llm,parser}.ts` | Business logic |
 | **Stores** | `src/stores/{document,chat}-store.ts` | Zustand state |
-| **Components** | `src/components/{upload-zone,chat-interface,processing-status}.tsx` | UI |
+| **Components** | `src/components/{upload-zone,chat-interface,processing-status,chunks-modal}.tsx` | UI |
 | **Data** | `prisma/schema.prisma` | PostgreSQL schema |
 
 ## Important Patterns
@@ -26,7 +26,7 @@ User Query  → Embed    → Search Qdrant → Retrieve chunks → LLM → Respo
 - **Document Status Flow**: `PENDING → PARSING → CHUNKING → EMBEDDING → INDEXING → COMPLETED`
 - **All ANCHORs**: Each module tagged with `// ANCHOR: module_name` for semantic search
 - **TypeScript Strict Mode**: Full type safety enabled
-- **Streaming**: Chat responses streamed via SSE
+- **Streaming**: Chat responses streamed via SSE with chunk metadata
 
 ## Quick Start
 

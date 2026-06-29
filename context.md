@@ -166,6 +166,7 @@ ai-rag-consultant/
 │   │   └── layout.tsx          # Root layout
 │   ├── components/            # React components
 │   │   ├── evaluation-modal.tsx
+│   │   ├── chunks-modal.tsx    # Modal showing retrieved chunks with scores
 │   │   └── ...
 │   ├── services/               # Business logic
 │   │   ├── ragas-eval.ts      # RAG evaluation service
@@ -179,3 +180,39 @@ ai-rag-consultant/
 ├── semantic_graph.xml          # Module relationships
 └── dev_plan.xml                # Development plan
 ```
+
+## Chat API Streaming
+
+### SSE Format
+Chat responses use Server-Sent Events (SSE) for streaming. Each event has a JSON payload:
+
+```
+// Text chunk event
+{ "type": "text", "content": "partial response text" }
+
+// Chunks metadata event (sent after response completes)
+{ "type": "chunks", "chunks": [{ id, content, pageNumber, score, ... }] }
+
+// Done event
+{ "type": "done" }
+
+// Error event
+{ "type": "error", "message": "error description" }
+```
+
+### Chunk Search Configuration
+- `MAX_CHUNKS = 10` - Maximum number of chunks retrieved from Qdrant per query
+- Chunks are sorted by cosine similarity score (descending)
+- Each chunk includes: `id`, `content`, `pageNumber`, `score`, `metadata`
+
+## Components
+
+### ChunksModal
+Displays retrieved chunks used for RAG response generation:
+- **Props**: `isOpen`, `onClose`, `chunks`, `question`
+- **Features**:
+  - Shows user's question that triggered the search
+  - Displays chunks sorted by similarity score (highest first)
+  - Visual score indicator with color coding (green >80%, blue >60%, yellow >40%, red <40%)
+  - Expandable chunks showing full content and document position
+  - Average score calculation for all retrieved chunks

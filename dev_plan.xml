@@ -153,6 +153,7 @@
                         <Feature>Streaming response display</Feature>
                         <Feature>Auto-scroll to latest message</Feature>
                         <Feature>Source citations</Feature>
+                        <Feature>Chunk transparency modal (show retrieved chunks with similarity scores)</Feature>
                     </Features>
                 </Task>
                 <Task id="3.5" name="Build ProcessingStatus component">
@@ -306,6 +307,45 @@
                 <Item>Error modal for failed document processing</Item>
             </Deliverables>
         </Phase>
+
+        <Phase id="7" name="Chunk Transparency" duration="1 day">
+            <Objective>Add ability to view retrieved chunks with similarity scores after AI response</Objective>
+            <Tasks>
+                <Task id="7.1" name="Update vector service to capture similarity scores">
+                    <Implementation>
+                        <File>src/services/vector.ts</File>
+                    </Implementation>
+                    <Change>Add score field to VectorChunk interface and capture from Qdrant search results</Change>
+                </Task>
+                <Task id="7.2" name="Update chat API to stream chunk metadata via SSE">
+                    <Implementation>
+                        <File>src/app/api/chat/route.ts</File>
+                    </Implementation>
+                    <Change>Send chunks with scores as SSE event after text stream completes</Change>
+                </Task>
+                <Task id="7.3" name="Create ChunksModal component">
+                    <Features>
+                        <Feature>Display question that triggered the search</Feature>
+                        <Feature>Show chunks sorted by similarity score</Feature>
+                        <Feature>Visual score indicators with color coding</Feature>
+                        <Feature>Expandable chunks with full content</Feature>
+                    </Features>
+                    <File>src/components/chunks-modal.tsx</File>
+                </Task>
+                <Task id="7.4" name="Add chunks button to ChatInterface">
+                    <Features>
+                        <Feature>"показать чанки" link after AI responses</Feature>
+                        <Feature>SSE event parsing for chunks metadata</Feature>
+                        <Feature>Modal integration</Feature>
+                    </Features>
+                </Task>
+            </Tasks>
+            <Deliverables>
+                <Item>ChunksModal component</Item>
+                <Item>SSE streaming includes chunk metadata with scores</Item>
+                <Item>"показать чанки" button visible after AI responses</Item>
+            </Deliverables>
+        </Phase>
     </Phases>
 
     <Dependencies>
@@ -314,6 +354,7 @@
         <Dep phase="4" requiresPhase="3" />
         <Dep phase="5" requiresPhase="4" />
         <Dep phase="6" requiresPhase="4" />
+        <Dep phase="7" requiresPhase="4" />
     </Dependencies>
 
     <CriticalPath>

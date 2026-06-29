@@ -18,14 +18,14 @@
         </Module>
 
         <Module name="ChatInterface" type="component">
-            <Responsibility>Message input, history display, streaming responses</Responsibility>
+            <Responsibility>Message input, history display, streaming responses, chunk transparency</Responsibility>
             <PublicAPI>
                 <Function name="sendMessage" params="content: string" />
                 <Function name="clearHistory" />
             </PublicAPI>
             <Dependencies>
                 <Dep module="api/chat" type="api" />
-                <Dep module="MessageBubble" type="component" />
+                <Dep module="ChunksModal" type="component" />
             </Dependencies>
         </Module>
 
@@ -45,6 +45,16 @@
             <Dependencies>
                 <Dep module="api/status" type="api" />
             </Dependencies>
+        </Module>
+
+        <Module name="ChunksModal" type="component">
+            <Responsibility>Display retrieved chunks with similarity scores after AI response</Responsibility>
+            <PublicAPI>
+                <Property name="isOpen" type="boolean" />
+                <Property name="onClose" type="function" />
+                <Property name="chunks" type="VectorChunk[]" />
+                <Property name="question" type="string" />
+            </PublicAPI>
         </Module>
 
         <Module name="DocumentList" type="component">
@@ -77,15 +87,17 @@
         </Module>
 
         <Module name="api/chat" type="api-route">
-            <Responsibility>Process user messages, retrieve context, generate responses</Responsibility>
+            <Responsibility>Process user messages, retrieve context, generate streaming responses</Responsibility>
             <Endpoint method="POST" path="/api/chat">
                 <Request>
                     <Field name="message" type="string" required="true" />
-                    <Field name="documentId" type="string" required="true" />
+                    <Field name="documentId" type="string" optional="true" />
                 </Request>
-                <Response>
-                    <Field name="response" type="string" />
-                    <Field name="sources" type="SourceChunk[]" />
+                <Response type="SSE">
+                    <Event name="text" data="{ type: 'text', content: string }" />
+                    <Event name="chunks" data="{ type: 'chunks', chunks: VectorChunk[] }" />
+                    <Event name="done" data="{ type: 'done' }" />
+                    <Event name="error" data="{ type: 'error', message: string }" />
                 </Response>
             </Endpoint>
             <Dependencies>
@@ -135,9 +147,17 @@
             <Responsibility>Qdrant integration, embedding storage and retrieval</Responsibility>
             <PublicAPI>
                 <Function name="indexDocument" params="documentId: string, chunks: TextChunk[]" />
-                <Function name="search" params="query: string, documentId: string, limit: number" returns="SearchResult[]" />
-                <Function name="deleteDocument" params="documentId: string" />
+                <Function name="searchChunks" params="queryVector: number[], documentId: string, limit: number" returns="VectorChunk[]" />
+                <Function name="deleteChunks" params="documentId: string" />
             </PublicAPI>
+            <Type name="VectorChunk">
+                <Field name="id" type="string" />
+                <Field name="documentId" type="string" />
+                <Field name="content" type="string" />
+                <Field name="pageNumber" type="number" optional="true" />
+                <Field name="score" type="number" optional="true" />
+                <Field name="metadata" type="Record&lt;string, unknown&gt;" />
+            </Type>
             <Dependencies>
                 <Dep module="qdrant-client" type="database" />
                 <Dep module="services/embedding" type="service" />
@@ -249,9 +269,11 @@
                 1. ChatInterface sends message
                 2. api/chat receives message
                 3. services/embedding embeds query
-                4. services/vector searches Qdrant
+                4. services/vector searches Qdrant (with similarity scores)
                 5. services/llm generates response with context
-                6. Response streamed to ChatInterface
+                6. Response streamed via SSE to ChatInterface
+                7. Chunks metadata sent as separate SSE event after text completes
+                8. ChatInterface displays "показать чанки" button with chunk data
         </Flow>
     </DataFlow>
 </SemanticGraph>

@@ -13,7 +13,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { embedText } from '@/services/embedding';
-import { searchChunks } from '@/services/vector';
+import { searchChunks, type VectorChunk } from '@/services/vector';
 import { streamChat } from '@/services/llm';
 import { getDocument } from '@/services/document';
 
@@ -63,17 +63,18 @@ export async function POST(request: NextRequest) {
     }
 
     let documentContext = '';
+    let retrievedChunks: VectorChunk[] = [];
 
     if (validated.documentId) {
       console.log(`${LOG_PREFIX} Generating query embedding`);
       const queryVector = await embedText(validated.message);
 
       console.log(`${LOG_PREFIX} Searching Qdrant for relevant chunks`);
-      const chunks = await searchChunks(queryVector, validated.documentId, MAX_CHUNKS);
-      console.log(`${LOG_PREFIX} Found ${chunks.length} relevant chunks`);
+      retrievedChunks = await searchChunks(queryVector, validated.documentId, MAX_CHUNKS);
+      console.log(`${LOG_PREFIX} Found ${retrievedChunks.length} relevant chunks`);
 
-      if (chunks.length > 0) {
-        documentContext = chunks
+      if (retrievedChunks.length > 0) {
+        documentContext = retrievedChunks
           .map((chunk) => {
             const pageInfo = chunk.pageNumber ? ` (page ${chunk.pageNumber})` : '';
             return `[${pageInfo}] ${chunk.content}`;
@@ -100,14 +101,19 @@ export async function POST(request: NextRequest) {
             documentContext,
           })) {
             fullResponse += chunk;
-            controller.enqueue(encoder.encode(chunk));
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'text', content: chunk })}\n\n`));
           }
 
           console.log(`${LOG_PREFIX} Stream completed, total length: ${fullResponse.length}`);
+
+          const chunkData: VectorChunk[] = validated.documentId ? retrievedChunks : [];
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'chunks', chunks: chunkData })}\n\n`));
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done' })}\n\n`));
+
           controller.close();
         } catch (error) {
           console.error(`${LOG_PREFIX} Stream error:`, error);
-          controller.enqueue(encoder.encode(`Ошибка: Не удалось сгенерировать ответ`));
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', message: 'Ошибка: Не удалось сгенерировать ответ' })}\n\n`));
           controller.close();
         }
       },
@@ -118,7 +124,7 @@ export async function POST(request: NextRequest) {
 
     return new NextResponse(stream, {
       headers: {
-        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff',
       },
